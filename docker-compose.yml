@@ -1,0 +1,21 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: ttm-postgres
+    environment:
+      POSTGRES_DB: team_task_manager
+      POSTGRES_USER: ttm_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ttm_dev_password}
+    ports:
+       - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ttm_user -d team_task_manager"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
