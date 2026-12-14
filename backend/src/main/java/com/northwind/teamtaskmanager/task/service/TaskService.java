@@ -7,6 +7,9 @@ import com.northwind.teamtaskmanager.task.mapper.TaskMapper;
 import com.northwind.teamtaskmanager.task.repository.TaskRepository;
 import com.northwind.teamtaskmanager.task.dto.UpdateTaskRequest;
 import com.northwind.teamtaskmanager.exception.TaskNotFoundException;
+import com.northwind.teamtaskmanager.task.dto.UpdateTaskStatusRequest;
+import com.northwind.teamtaskmanager.task.enums.TaskStatus;
+import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
 
 import java.util.List;
 
@@ -40,13 +43,39 @@ public class TaskService {
         return taskMapper.toResponse(savedTask);
     }
 
-    public List<TaskResponse> getAllTasks() {
+    
+    public List<TaskResponse> getAllTasks(
+            TaskStatus status,
+            String assigneeId) {
 
-        return taskRepository.findAllByOrderByCreatedAtDesc()
-                .stream()
+        List<Task> tasks;
+
+        if (status != null && assigneeId != null) {
+
+            tasks = taskRepository
+                    .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
+                            status, assigneeId);
+
+        } else if (status != null) {
+
+            tasks = taskRepository
+                    .findByStatusOrderByCreatedAtDesc(status);
+
+        } else if (assigneeId != null) {
+
+            tasks = taskRepository
+                    .findByAssigneeIdOrderByCreatedAtDesc(assigneeId);
+
+        } else {
+
+            tasks = taskRepository.findAllByOrderByCreatedAtDesc();
+        }
+
+        return tasks.stream()
                 .map(taskMapper::toResponse)
                 .toList();
     }
+
 
     public TaskResponse getTaskById(Long id) {
 
@@ -74,6 +103,28 @@ public class TaskService {
 
         taskRepository.delete(task);
     }
+
+
+    @Transactional
+    public TaskResponse updateTaskStatus(
+            Long id,
+            UpdateTaskStatusRequest request) {
+
+        Task task = findTaskById(id);
+
+        TaskStatus currentStatus = task.getStatus();
+        TaskStatus nextStatus = request.status();
+
+        if (!currentStatus.canTransitionTo(nextStatus)) {
+            throw new InvalidTaskStatusTransitionException(
+                    currentStatus, nextStatus);
+        }
+
+        task.setStatus(nextStatus);
+
+        return taskMapper.toResponse(task);
+}
+
 
     private Task findTaskById(Long id) {
 

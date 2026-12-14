@@ -4,6 +4,8 @@ import com.northwind.teamtaskmanager.task.dto.CreateTaskRequest;
 import com.northwind.teamtaskmanager.task.dto.UpdateTaskRequest;
 import com.northwind.teamtaskmanager.task.dto.TaskResponse;
 import com.northwind.teamtaskmanager.task.service.TaskService;
+import com.northwind.teamtaskmanager.task.dto.UpdateTaskStatusRequest;
+import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 
 import jakarta.validation.Valid;
 
@@ -25,11 +27,16 @@ public class TaskController {
         this.taskService = taskService;
     }
 
+    
     @GetMapping
-    public ResponseEntity<List<TaskResponse>> getAllTasks() {
+    public ResponseEntity<List<TaskResponse>> getAllTasks(
+            @RequestParam(required = false) TaskStatus status,
+            @RequestParam(required = false) String assigneeId) {
 
-        return ResponseEntity.ok(taskService.getAllTasks());
+        return ResponseEntity.ok(
+                taskService.getAllTasks(status, assigneeId));
     }
+
 
     @GetMapping("/{id}")
     public ResponseEntity<TaskResponse> getTaskById(
@@ -72,4 +79,15 @@ public class TaskController {
 
         return ResponseEntity.noContent().build();
     }
+
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<TaskResponse> updateTaskStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateTaskStatusRequest request) {
+
+        return ResponseEntity.ok(
+                taskService.updateTaskStatus(id, request));
+    }
+
 }
