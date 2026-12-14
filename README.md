@@ -111,6 +111,43 @@ Frontend URL: http://localhost:4200
 | Spring Boot | 8080 |
 | PostgreSQL | 5433 |
 
+
+## Running Backend Integration Tests
+
+The repository integration tests use a dedicated PostgreSQL
+database to isolate test data from development data.
+
+Start PostgreSQL:
+
+```bash
+docker compose up -d postgres
+```
+
+Create the test database (required only once per database volume):
+
+```bash
+docker compose exec postgres psql -U ttm_user -d team_task_manager -c "CREATE DATABASE team_task_manager_test;"
+```
+
+Flyway automatically applies the database migrations when
+the test application context starts.
+
+Run the repository integration tests from the backend directory:
+
+```bash
+./mvnw -Dtest=TaskRepositoryTest test
+```
+
+On Windows PowerShell:
+
+```powershell
+.\mvnw.cmd "-Dtest=TaskRepositoryTest" test
+```
+
+The tests use transactional rollback to prevent test records
+from remaining in the database.
+
+
 ## Development Status
 
 The initial project setup has been completed.
