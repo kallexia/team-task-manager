@@ -15,9 +15,9 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(TaskNotFoundException.class)
-    public ProblemDetail handleTaskNotFound(
-            TaskNotFoundException ex) {
+        @ExceptionHandler(TaskNotFoundException.class)
+        public ProblemDetail handleTaskNotFound(
+                TaskNotFoundException ex) {
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.NOT_FOUND,
@@ -26,11 +26,11 @@ public class GlobalExceptionHandler {
         problem.setTitle("Task Not Found");
 
         return problem;
-    }
+        }
 
-    @ExceptionHandler(InvalidTaskStatusTransitionException.class)
-    public ProblemDetail handleInvalidStatusTransition(
-            InvalidTaskStatusTransitionException ex) {
+        @ExceptionHandler(InvalidTaskStatusTransitionException.class)
+        public ProblemDetail handleInvalidStatusTransition(
+                InvalidTaskStatusTransitionException ex) {
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
@@ -39,11 +39,11 @@ public class GlobalExceptionHandler {
         problem.setTitle("Invalid Status Transition");
 
         return problem;
-    }
+        }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidationException(
-            MethodArgumentNotValidException ex) {
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ProblemDetail handleValidationException(
+                MethodArgumentNotValidException ex) {
 
         Map<String, String> errors = new LinkedHashMap<>();
 
@@ -61,11 +61,11 @@ public class GlobalExceptionHandler {
         problem.setProperty("errors", errors);
 
         return problem;
-    }
+        }
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ProblemDetail handleTypeMismatch(
-            MethodArgumentTypeMismatchException ex) {
+        @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+        public ProblemDetail handleTypeMismatch(
+                MethodArgumentTypeMismatchException ex) {
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
@@ -74,11 +74,11 @@ public class GlobalExceptionHandler {
         problem.setTitle("Invalid Request Parameter");
 
         return problem;
-    }
+        }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ProblemDetail handleUnreadableMessage(
-            HttpMessageNotReadableException ex) {
+        @ExceptionHandler(HttpMessageNotReadableException.class)
+        public ProblemDetail handleUnreadableMessage(
+                HttpMessageNotReadableException ex) {
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
@@ -87,5 +87,36 @@ public class GlobalExceptionHandler {
         problem.setTitle("Invalid Request Body");
 
         return problem;
-    }
+        }
+
+        @ExceptionHandler(KeycloakUnavailableException.class)
+        public ProblemDetail handleKeycloakUnavailable(
+                KeycloakUnavailableException exception
+        ) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The identity provider is currently unavailable."
+        );
+
+        problem.setTitle("Identity Provider Unavailable");
+
+        return problem;
+        }
+
+        @ExceptionHandler(InvalidAssigneeException.class)
+        public ProblemDetail handleInvalidAssignee(
+                InvalidAssigneeException exception
+        ) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "The selected user is not an eligible assignee."
+        );
+
+        problem.setTitle("Invalid Assignee");
+
+        return problem;
+        }
+        
 }

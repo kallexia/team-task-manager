@@ -63,8 +63,7 @@ class TaskControllerTest {
 
     @BeforeEach
     void setUp() {
-
-        taskResponse = new TaskResponse(
+                taskResponse = new TaskResponse(
                 1L,
                 "Test task",
                 "Test description",
@@ -72,7 +71,9 @@ class TaskControllerTest {
                 TaskPriority.MEDIUM,
                 LocalDate.of(2027, 1, 15),
                 "assignee-001",
+                "Test Assignee",
                 "assigner-001",
+                "Test Assigner",
                 Instant.parse("2026-12-14T10:00:00Z"),
                 false
         );
@@ -188,7 +189,9 @@ class TaskControllerTest {
                 taskResponse.priority(),
                 taskResponse.deadline(),
                 taskResponse.assigneeId(),
+                taskResponse.assigneeDisplayName(),
                 taskResponse.createdById(),
+                taskResponse.createdByDisplayName(),
                 taskResponse.createdAt(),
                 false
         );
