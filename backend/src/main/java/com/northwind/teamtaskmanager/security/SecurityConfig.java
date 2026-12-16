@@ -80,6 +80,12 @@ public class SecurityConfig {
                     "/api/tasks/{id}/status"
                 ).hasAnyRole("ASSIGNER", "ASSIGNEE")
 
+                // Eligible assignee lookup
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/users/assignees"
+                ).hasRole("ASSIGNER")
+
                 // Deny all other requests
                 .anyRequest().denyAll()
             )
