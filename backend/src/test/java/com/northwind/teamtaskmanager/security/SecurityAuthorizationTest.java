@@ -232,6 +232,24 @@ class SecurityAuthorizationTest {
         verifyNoInteractions(taskService);
     }
 
+    // SEC-07
+    @Test
+    void shouldRejectAssigneeUpdatingTask() throws Exception {
+
+        // Arrange
+        mockJwt("assignee-token", "assignee-001",
+                List.of("assignee"));
+
+        // Act & Assert
+        mockMvc.perform(put("/api/tasks/1")
+                .header("Authorization", "Bearer assignee-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createTaskRequestBody()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(taskService);
+    }
+
     // SEC-08
     @Test
     void shouldRejectAssigneeDeletingTask() throws Exception {
