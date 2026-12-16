@@ -10,8 +10,14 @@ import com.northwind.teamtaskmanager.exception.TaskNotFoundException;
 import com.northwind.teamtaskmanager.task.dto.UpdateTaskStatusRequest;
 import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
+import com.northwind.teamtaskmanager.security.AuthenticatedUser;
+import org.springframework.security.access.AccessDeniedException;
+import com.northwind.teamtaskmanager.user.service.UserService;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,82 +28,126 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final TaskMapper taskMapper;
+    private final UserService userService;
 
     public TaskService(
             TaskRepository taskRepository,
-            TaskMapper taskMapper) {
+            TaskMapper taskMapper,
+            UserService userService) {
 
         this.taskRepository = taskRepository;
         this.taskMapper = taskMapper;
+        this.userService = userService;
     }
 
     @Transactional
     public TaskResponse createTask(
-            CreateTaskRequest request,
-            String createdById) {
+        CreateTaskRequest request,
+        AuthenticatedUser currentUser
+    ) {
 
-        Task task = taskMapper.toEntity(request, createdById);
+        requireAssigner(currentUser);
+
+        userService.validateAssignee(request.assigneeId());
+
+        Task task = taskMapper.toEntity(
+                request,
+                currentUser.userId()
+        );
 
         Task savedTask = taskRepository.save(task);
 
-        return taskMapper.toResponse(savedTask);
+        return toTaskResponse(savedTask);
     }
 
     
     public List<TaskResponse> getAllTasks(
             TaskStatus status,
-            String assigneeId) {
+            String assigneeId,
+            AuthenticatedUser currentUser
+    ) {
 
         List<Task> tasks;
 
-        if (status != null && assigneeId != null) {
+        if (currentUser.isAssigner()) {
+
+            if (status != null && assigneeId != null) {
+                tasks = taskRepository
+                        .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
+                                status,
+                                assigneeId
+                        );
+
+            } else if (status != null) {
+                tasks = taskRepository
+                        .findByStatusOrderByCreatedAtDesc(status);
+
+            } else if (assigneeId != null) {
+                tasks = taskRepository
+                        .findByAssigneeIdOrderByCreatedAtDesc(assigneeId);
+
+            } else {
+                tasks = taskRepository
+                        .findAllByOrderByCreatedAtDesc();
+            }
+
+        } else if (currentUser.isAssignee()) {
+
+            if (status != null || assigneeId != null) {
+                throw new AccessDeniedException(
+                        "Task filtering is restricted to assigners"
+                );
+            }
 
             tasks = taskRepository
-                    .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
-                            status, assigneeId);
-
-        } else if (status != null) {
-
-            tasks = taskRepository
-                    .findByStatusOrderByCreatedAtDesc(status);
-
-        } else if (assigneeId != null) {
-
-            tasks = taskRepository
-                    .findByAssigneeIdOrderByCreatedAtDesc(assigneeId);
+                    .findByAssigneeIdOrderByCreatedAtDesc(
+                            currentUser.userId()
+                    );
 
         } else {
-
-            tasks = taskRepository.findAllByOrderByCreatedAtDesc();
+            throw new AccessDeniedException(
+                    "No supported application role found"
+            );
         }
 
-        return tasks.stream()
-                .map(taskMapper::toResponse)
-                .toList();
+        return toTaskResponses(tasks);
     }
 
 
-    public TaskResponse getTaskById(Long id) {
-
-        Task task = findTaskById(id);
-
-        return taskMapper.toResponse(task);
+    public TaskResponse getTaskById(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
+        return toTaskResponse(
+                findAccessibleTaskById(id, currentUser)
+        );
     }
 
     @Transactional
     public TaskResponse updateTask(
-            Long id,
-            UpdateTaskRequest request) {
+        Long id,
+        UpdateTaskRequest request,
+        AuthenticatedUser currentUser
+    ) {
+
+        requireAssigner(currentUser);
 
         Task task = findTaskById(id);
 
+        userService.validateAssignee(request.assigneeId());
+
         taskMapper.updateEntity(task, request);
 
-        return taskMapper.toResponse(task);
+        return toTaskResponse(task);
     }
 
     @Transactional
-    public void deleteTask(Long id) {
+    public void deleteTask(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
+
+        requireAssigner(currentUser);
 
         Task task = findTaskById(id);
 
@@ -108,27 +158,99 @@ public class TaskService {
     @Transactional
     public TaskResponse updateTaskStatus(
             Long id,
-            UpdateTaskStatusRequest request) {
+            UpdateTaskStatusRequest request,
+            AuthenticatedUser currentUser
+    ) {
 
-        Task task = findTaskById(id);
+        Task task = findAccessibleTaskById(id, currentUser);
 
         TaskStatus currentStatus = task.getStatus();
         TaskStatus nextStatus = request.status();
 
         if (!currentStatus.canTransitionTo(nextStatus)) {
             throw new InvalidTaskStatusTransitionException(
-                    currentStatus, nextStatus);
+                    currentStatus,
+                    nextStatus
+            );
         }
 
         task.setStatus(nextStatus);
 
-        return taskMapper.toResponse(task);
-}
+        return toTaskResponse(task);
+    }
 
 
     private Task findTaskById(Long id) {
 
         return taskRepository.findById(id)
                 .orElseThrow(() -> new TaskNotFoundException(id));
+    }
+
+    private void requireAssigner(AuthenticatedUser currentUser) {
+
+        if (!currentUser.isAssigner()) {
+            throw new AccessDeniedException(
+                    "This operation requires the assigner role"
+            );
+        }
+    }
+
+    private Task findAccessibleTaskById(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
+
+        if (currentUser.isAssigner()) {
+            return findTaskById(id);
+        }
+
+        if (currentUser.isAssignee()) {
+            return taskRepository
+                    .findByIdAndAssigneeId(id, currentUser.userId())
+                    .orElseThrow(() -> new TaskNotFoundException(id));
+        }
+
+        throw new AccessDeniedException(
+                "No supported application role found"
+        );
+    }
+
+    private Map<String, String> resolveTaskUserNames(
+            List<Task> tasks
+    ) {
+        Set<String> userIds = new HashSet<>();
+
+        for (Task task : tasks) {
+            userIds.add(task.getAssigneeId());
+            userIds.add(task.getCreatedById());
+        }
+
+        return userService.resolveDisplayNames(userIds);
+    }
+
+    private TaskResponse toTaskResponse(Task task) {
+
+        Map<String, String> displayNames =
+                resolveTaskUserNames(List.of(task));
+
+        return taskMapper.toResponse(task, displayNames);
+    }
+
+    private List<TaskResponse> toTaskResponses(
+            List<Task> tasks
+    ) {
+        if (tasks.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, String> displayNames =
+                resolveTaskUserNames(tasks);
+
+        return tasks.stream()
+                .map(task -> taskMapper.toResponse(
+                        task,
+                        displayNames
+                ))
+                .toList();
     }
 }

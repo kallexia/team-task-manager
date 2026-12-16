@@ -9,6 +9,7 @@ import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 @Component
 public class TaskMapper {
@@ -27,8 +28,10 @@ public class TaskMapper {
         );
     }
 
-    public TaskResponse toResponse(Task task) {
-
+    public TaskResponse toResponse(
+            Task task,
+            Map<String, String> displayNames
+    ) {
         boolean overdue =
                 task.getDeadline().isBefore(LocalDate.now())
                 && task.getStatus() != TaskStatus.DONE;
@@ -41,7 +44,15 @@ public class TaskMapper {
                 task.getPriority(),
                 task.getDeadline(),
                 task.getAssigneeId(),
+                displayNames.getOrDefault(
+                        task.getAssigneeId(),
+                        task.getAssigneeId()
+                ),
                 task.getCreatedById(),
+                displayNames.getOrDefault(
+                        task.getCreatedById(),
+                        task.getCreatedById()
+                ),
                 task.getCreatedAt(),
                 overdue
         );

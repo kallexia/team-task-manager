@@ -1,6 +1,8 @@
 
 package com.northwind.teamtaskmanager.task.controller;
 
+import com.northwind.teamtaskmanager.security.AuthenticatedUser;
+import com.northwind.teamtaskmanager.security.AuthenticatedUserFactory;
 import com.northwind.teamtaskmanager.exception.GlobalExceptionHandler;
 import com.northwind.teamtaskmanager.exception.TaskNotFoundException;
 import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
@@ -28,13 +30,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
-import org.junit.jupiter.api.AfterEach;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -44,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(TaskController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, AuthenticatedUserFactory.class})
 class TaskControllerTest {
 
     @Autowired
@@ -53,13 +55,15 @@ class TaskControllerTest {
     @MockitoBean
     private TaskService taskService;
 
+    private static final AuthenticatedUser ASSIGNER = new AuthenticatedUser("assigner-001", Set.of("ROLE_ASSIGNER"));
+
+    private JwtAuthenticationToken authentication;
     private TaskResponse taskResponse;
     private String validRequestBody;
 
     @BeforeEach
     void setUp() {
-
-        taskResponse = new TaskResponse(
+                taskResponse = new TaskResponse(
                 1L,
                 "Test task",
                 "Test description",
@@ -67,7 +71,9 @@ class TaskControllerTest {
                 TaskPriority.MEDIUM,
                 LocalDate.of(2027, 1, 15),
                 "assignee-001",
+                "Test Assignee",
                 "assigner-001",
+                "Test Assigner",
                 Instant.parse("2026-12-14T10:00:00Z"),
                 false
         );
@@ -87,23 +93,18 @@ class TaskControllerTest {
                 .subject("assigner-001")
                 .build();
 
-        SecurityContextHolder.getContext()
-                .setAuthentication(new JwtAuthenticationToken(jwt));
-    }
-
-    @AfterEach
-    void tearDown() {
-        SecurityContextHolder.clearContext();
+        authentication = new JwtAuthenticationToken(jwt,
+                List.of(new SimpleGrantedAuthority("ROLE_ASSIGNER")));
     }
 
     // CT-01
     @Test
     void shouldReturnAllTasks() throws Exception {
 
-        when(taskService.getAllTasks(null, null))
+        when(taskService.getAllTasks(null, null, ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
-        mockMvc.perform(get("/api/tasks"))
+        mockMvc.perform(get("/api/tasks").principal(authentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -115,10 +116,10 @@ class TaskControllerTest {
     @Test
     void shouldReturnTaskById() throws Exception {
 
-        when(taskService.getTaskById(1L))
+        when(taskService.getTaskById(1L, ASSIGNER))
                 .thenReturn(taskResponse);
 
-        mockMvc.perform(get("/api/tasks/1"))
+        mockMvc.perform(get("/api/tasks/1").principal(authentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Test task"))
@@ -131,10 +132,10 @@ class TaskControllerTest {
 
         when(taskService.createTask(
                 any(CreateTaskRequest.class),
-                eq("assigner-001")))
+                eq(ASSIGNER)))
                 .thenReturn(taskResponse);
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validRequestBody))
                 .andExpect(status().isCreated())
@@ -144,7 +145,7 @@ class TaskControllerTest {
 
         verify(taskService).createTask(
                 any(CreateTaskRequest.class),
-                eq("assigner-001"));
+                eq(ASSIGNER));
     }
 
     // CT-04
@@ -152,28 +153,28 @@ class TaskControllerTest {
     void shouldUpdateTask() throws Exception {
 
         when(taskService.updateTask(
-                eq(1L), any(UpdateTaskRequest.class)))
+                eq(1L), any(UpdateTaskRequest.class), eq(ASSIGNER)))
                 .thenReturn(taskResponse);
 
-        mockMvc.perform(put("/api/tasks/1")
+        mockMvc.perform(put("/api/tasks/1").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validRequestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
 
         verify(taskService).updateTask(
-                eq(1L), any(UpdateTaskRequest.class));
+                eq(1L), any(UpdateTaskRequest.class), eq(ASSIGNER));
     }
 
     // CT-05
     @Test
     void shouldDeleteTask() throws Exception {
 
-        mockMvc.perform(delete("/api/tasks/1"))
+        mockMvc.perform(delete("/api/tasks/1").principal(authentication))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
-        verify(taskService).deleteTask(1L);
+        verify(taskService).deleteTask(1L, ASSIGNER);
     }
 
     // CT-06
@@ -188,16 +189,18 @@ class TaskControllerTest {
                 taskResponse.priority(),
                 taskResponse.deadline(),
                 taskResponse.assigneeId(),
+                taskResponse.assigneeDisplayName(),
                 taskResponse.createdById(),
+                taskResponse.createdByDisplayName(),
                 taskResponse.createdAt(),
                 false
         );
 
         when(taskService.updateTaskStatus(
-                eq(1L), any(UpdateTaskStatusRequest.class)))
+                eq(1L), any(UpdateTaskStatusRequest.class), eq(ASSIGNER)))
                 .thenReturn(updatedResponse);
 
-        mockMvc.perform(patch("/api/tasks/1/status")
+        mockMvc.perform(patch("/api/tasks/1/status").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status": "IN_PROGRESS"}
@@ -207,38 +210,38 @@ class TaskControllerTest {
 
         verify(taskService).updateTaskStatus(
                 1L,
-                new UpdateTaskStatusRequest(TaskStatus.IN_PROGRESS));
+                new UpdateTaskStatusRequest(TaskStatus.IN_PROGRESS), ASSIGNER);
     }
 
     // CT-07
     @Test
     void shouldFilterTasksByStatus() throws Exception {
 
-        when(taskService.getAllTasks(TaskStatus.TODO, null))
+        when(taskService.getAllTasks(TaskStatus.TODO, null, ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
-        mockMvc.perform(get("/api/tasks")
+        mockMvc.perform(get("/api/tasks").principal(authentication)
                         .param("status", "TODO"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("TODO"));
 
-        verify(taskService).getAllTasks(TaskStatus.TODO, null);
+        verify(taskService).getAllTasks(TaskStatus.TODO, null, ASSIGNER);
     }
 
     // CT-08
     @Test
     void shouldFilterTasksByAssignee() throws Exception {
 
-        when(taskService.getAllTasks(null, "assignee-001"))
+        when(taskService.getAllTasks(null, "assignee-001", ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
-        mockMvc.perform(get("/api/tasks")
+        mockMvc.perform(get("/api/tasks").principal(authentication)
                         .param("assigneeId", "assignee-001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].assigneeId")
                         .value("assignee-001"));
 
-        verify(taskService).getAllTasks(null, "assignee-001");
+        verify(taskService).getAllTasks(null, "assignee-001", ASSIGNER);
     }
 
     // CT-09
@@ -246,17 +249,17 @@ class TaskControllerTest {
     void shouldFilterTasksByStatusAndAssignee() throws Exception {
 
         when(taskService.getAllTasks(
-                TaskStatus.TODO, "assignee-001"))
+                TaskStatus.TODO, "assignee-001", ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
-        mockMvc.perform(get("/api/tasks")
+        mockMvc.perform(get("/api/tasks").principal(authentication)
                         .param("status", "TODO")
                         .param("assigneeId", "assignee-001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
         verify(taskService).getAllTasks(
-                TaskStatus.TODO, "assignee-001");
+                TaskStatus.TODO, "assignee-001", ASSIGNER);
     }
 
     // CT-10
@@ -264,10 +267,10 @@ class TaskControllerTest {
     void shouldReturnNotFoundWhenTaskDoesNotExist()
             throws Exception {
 
-        when(taskService.getTaskById(99L))
+        when(taskService.getTaskById(99L, ASSIGNER))
                 .thenThrow(new TaskNotFoundException(99L));
 
-        mockMvc.perform(get("/api/tasks/99"))
+        mockMvc.perform(get("/api/tasks/99").principal(authentication))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.title").value("Task Not Found"));
@@ -279,11 +282,11 @@ class TaskControllerTest {
             throws Exception {
 
         when(taskService.updateTaskStatus(
-                eq(1L), any(UpdateTaskStatusRequest.class)))
+                eq(1L), any(UpdateTaskStatusRequest.class), eq(ASSIGNER)))
                 .thenThrow(new InvalidTaskStatusTransitionException(
                         TaskStatus.TODO, TaskStatus.DONE));
 
-        mockMvc.perform(patch("/api/tasks/1/status")
+        mockMvc.perform(patch("/api/tasks/1/status").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status": "DONE"}
@@ -301,7 +304,7 @@ class TaskControllerTest {
         String invalidRequest = validRequestBody.replace(
                 "\"Test task\"", "\"\"");
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidRequest))
                 .andExpect(status().isBadRequest())
@@ -323,7 +326,7 @@ class TaskControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidRequest))
                 .andExpect(status().isBadRequest())
@@ -336,7 +339,7 @@ class TaskControllerTest {
     @Test
     void shouldRejectInvalidStatusParameter() throws Exception {
 
-        mockMvc.perform(get("/api/tasks")
+        mockMvc.perform(get("/api/tasks").principal(authentication)
                         .param("status", "INVALID"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title")
@@ -349,7 +352,7 @@ class TaskControllerTest {
     @Test
     void shouldRejectMalformedJson() throws Exception {
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json"))
                 .andExpect(status().isBadRequest())
@@ -363,7 +366,7 @@ class TaskControllerTest {
     @Test
     void shouldRejectMissingStatus() throws Exception {
 
-        mockMvc.perform(patch("/api/tasks/1/status")
+        mockMvc.perform(patch("/api/tasks/1/status").principal(authentication)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())

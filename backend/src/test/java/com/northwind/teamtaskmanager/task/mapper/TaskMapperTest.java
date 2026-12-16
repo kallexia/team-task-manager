@@ -11,15 +11,21 @@ import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TaskMapperTest {
 
-    private final TaskMapper taskMapper = new TaskMapper();
+        private final TaskMapper taskMapper = new TaskMapper();
 
-    @Test
-    void shouldMapCreateRequestToEntity() {
+        private static final Map<String, String> DISPLAY_NAMES = Map.of(
+                "assignee-001", "Test Assignee",
+                "assigner-001", "Test Assigner"
+        );
+
+        @Test
+        void shouldMapCreateRequestToEntity() {
 
         // Arrange
         LocalDate deadline = LocalDate.now().plusDays(7);
@@ -45,10 +51,10 @@ class TaskMapperTest {
         assertThat(task.getCreatedById()).isEqualTo("assigner-001");
         assertThat(task.getStatus()).isEqualTo(TaskStatus.TODO);
         assertThat(task.getId()).isNull();
-    }
+        }
 
-    @Test
-    void shouldMapEntityToResponse() {
+        @Test
+        void shouldMapEntityToResponse() {
 
         // Arrange
         Task task = createTask(
@@ -56,7 +62,7 @@ class TaskMapperTest {
                 TaskStatus.IN_PROGRESS);
 
         // Act
-        TaskResponse response = taskMapper.toResponse(task);
+        TaskResponse response = taskMapper.toResponse(task, DISPLAY_NAMES);
 
         // Assert
         assertThat(response.id()).isEqualTo(task.getId());
@@ -69,10 +75,15 @@ class TaskMapperTest {
         assertThat(response.createdById()).isEqualTo(task.getCreatedById());
         assertThat(response.createdAt()).isEqualTo(task.getCreatedAt());
         assertThat(response.overdue()).isFalse();
-    }
+        assertThat(response.assigneeDisplayName())
+                .isEqualTo("Test Assignee");
 
-    @Test
-    void shouldUpdateOnlyEditableFields() {
+        assertThat(response.createdByDisplayName())
+                .isEqualTo("Test Assigner");
+        }
+
+        @Test
+        void shouldUpdateOnlyEditableFields() {
 
         // Arrange
         Task task = createTask(
@@ -104,55 +115,55 @@ class TaskMapperTest {
         assertThat(task.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
         assertThat(task.getCreatedById()).isEqualTo("assigner-001");
         assertThat(task.getCreatedAt()).isEqualTo(originalCreatedAt);
-    }
+        }
 
-    @Test
-    void shouldMarkPastDeadlineAsOverdue() {
+        @Test
+        void shouldMarkPastDeadlineAsOverdue() {
 
         Task task = createTask(
                 LocalDate.now().minusDays(1),
                 TaskStatus.TODO);
 
-        assertThat(taskMapper.toResponse(task).overdue())
+        assertThat(taskMapper.toResponse(task, DISPLAY_NAMES).overdue())
                 .isTrue();
-    }
+        }
 
-    @Test
-    void shouldNotMarkTodaysDeadlineAsOverdue() {
+        @Test
+        void shouldNotMarkTodaysDeadlineAsOverdue() {
 
         Task task = createTask(
                 LocalDate.now(),
                 TaskStatus.TODO);
 
-        assertThat(taskMapper.toResponse(task).overdue())
+        assertThat(taskMapper.toResponse(task, DISPLAY_NAMES).overdue())
                 .isFalse();
-    }
+        }
 
-    @Test
-    void shouldNotMarkFutureDeadlineAsOverdue() {
+        @Test
+        void shouldNotMarkFutureDeadlineAsOverdue() {
 
         Task task = createTask(
                 LocalDate.now().plusDays(1),
                 TaskStatus.TODO);
 
-        assertThat(taskMapper.toResponse(task).overdue())
+        assertThat(taskMapper.toResponse(task, DISPLAY_NAMES).overdue())
                 .isFalse();
-    }
+        }
 
-    @Test
-    void shouldNotMarkCompletedTaskAsOverdue() {
+        @Test
+        void shouldNotMarkCompletedTaskAsOverdue() {
 
         Task task = createTask(
                 LocalDate.now().minusDays(1),
                 TaskStatus.DONE);
 
-        assertThat(taskMapper.toResponse(task).overdue())
+        assertThat(taskMapper.toResponse(task, DISPLAY_NAMES).overdue())
                 .isFalse();
-    }
+        }
 
-    private Task createTask(
-            LocalDate deadline,
-            TaskStatus status) {
+        private Task createTask(
+        LocalDate deadline,
+        TaskStatus status) {
 
         Task task = new Task(
                 "Test task",
@@ -166,5 +177,23 @@ class TaskMapperTest {
         task.setStatus(status);
 
         return task;
-    }
+        }
+
+        @Test
+        void shouldFallbackToUserIdsWhenDisplayNamesAreMissing() {
+
+        Task task = createTask(
+                LocalDate.now().plusDays(7),
+                TaskStatus.TODO
+        );
+
+        TaskResponse response =
+                taskMapper.toResponse(task, Map.of());
+
+        assertThat(response.assigneeDisplayName())
+                .isEqualTo(task.getAssigneeId());
+
+        assertThat(response.createdByDisplayName())
+                .isEqualTo(task.getCreatedById());
+        }
 }

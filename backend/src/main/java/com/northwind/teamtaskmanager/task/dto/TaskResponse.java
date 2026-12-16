@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 public record TaskResponse(
-
         Long id,
         String title,
         String description,
@@ -15,8 +14,10 @@ public record TaskResponse(
         TaskPriority priority,
         LocalDate deadline,
         String assigneeId,
+        String assigneeDisplayName,
         String createdById,
+        String createdByDisplayName,
         Instant createdAt,
         boolean overdue
-
-) {}
+) {
+}
