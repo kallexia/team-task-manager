@@ -1096,7 +1096,22 @@
                                                      "offline_access",
                                                      "organization",
                                                      "microprofile-jwt"
-                                                 ]
+                                                 ],
+                        "protocolMappers":  [
+                                                {
+                                                    "name":  "team-task-manager-api-audience",
+                                                    "protocol":  "openid-connect",
+                                                    "protocolMapper":  "oidc-audience-mapper",
+                                                    "consentRequired":  false,
+                                                    "config":  {
+                                                                   "included.custom.audience":  "team-task-manager-api",
+                                                                   "id.token.claim":  "false",
+                                                                   "access.token.claim":  "true",
+                                                                   "lightweight.claim":  "false",
+                                                                   "introspection.token.claim":  "true"
+                                                               }
+                                                }
+                                            ]
                     }
                 ],
     "clientScopes":  [
