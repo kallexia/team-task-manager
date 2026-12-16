@@ -10,6 +10,8 @@ import com.northwind.teamtaskmanager.exception.TaskNotFoundException;
 import com.northwind.teamtaskmanager.task.dto.UpdateTaskStatusRequest;
 import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
+import com.northwind.teamtaskmanager.security.AuthenticatedUser;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 
@@ -32,11 +34,14 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse createTask(
-            CreateTaskRequest request,
-            String createdById) {
+    public TaskResponse createTask(CreateTaskRequest request, AuthenticatedUser currentUser) {
 
-        Task task = taskMapper.toEntity(request, createdById);
+        requireAssigner(currentUser);
+
+        Task task = taskMapper.toEntity(
+                request,
+                currentUser.userId()
+        );
 
         Task savedTask = taskRepository.save(task);
 
@@ -46,29 +51,51 @@ public class TaskService {
     
     public List<TaskResponse> getAllTasks(
             TaskStatus status,
-            String assigneeId) {
+            String assigneeId,
+            AuthenticatedUser currentUser
+    ) {
 
         List<Task> tasks;
 
-        if (status != null && assigneeId != null) {
+        if (currentUser.isAssigner()) {
+
+            if (status != null && assigneeId != null) {
+                tasks = taskRepository
+                        .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
+                                status,
+                                assigneeId
+                        );
+
+            } else if (status != null) {
+                tasks = taskRepository
+                        .findByStatusOrderByCreatedAtDesc(status);
+
+            } else if (assigneeId != null) {
+                tasks = taskRepository
+                        .findByAssigneeIdOrderByCreatedAtDesc(assigneeId);
+
+            } else {
+                tasks = taskRepository
+                        .findAllByOrderByCreatedAtDesc();
+            }
+
+        } else if (currentUser.isAssignee()) {
+
+            if (status != null || assigneeId != null) {
+                throw new AccessDeniedException(
+                        "Task filtering is restricted to assigners"
+                );
+            }
 
             tasks = taskRepository
-                    .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
-                            status, assigneeId);
-
-        } else if (status != null) {
-
-            tasks = taskRepository
-                    .findByStatusOrderByCreatedAtDesc(status);
-
-        } else if (assigneeId != null) {
-
-            tasks = taskRepository
-                    .findByAssigneeIdOrderByCreatedAtDesc(assigneeId);
+                    .findByAssigneeIdOrderByCreatedAtDesc(
+                            currentUser.userId()
+                    );
 
         } else {
-
-            tasks = taskRepository.findAllByOrderByCreatedAtDesc();
+            throw new AccessDeniedException(
+                    "No supported application role found"
+            );
         }
 
         return tasks.stream()
@@ -77,9 +104,12 @@ public class TaskService {
     }
 
 
-    public TaskResponse getTaskById(Long id) {
+    public TaskResponse getTaskById(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
 
-        Task task = findTaskById(id);
+        Task task = findAccessibleTaskById(id, currentUser);
 
         return taskMapper.toResponse(task);
     }
@@ -87,7 +117,11 @@ public class TaskService {
     @Transactional
     public TaskResponse updateTask(
             Long id,
-            UpdateTaskRequest request) {
+            UpdateTaskRequest request,
+            AuthenticatedUser currentUser
+    ) {
+
+        requireAssigner(currentUser);
 
         Task task = findTaskById(id);
 
@@ -97,7 +131,12 @@ public class TaskService {
     }
 
     @Transactional
-    public void deleteTask(Long id) {
+    public void deleteTask(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
+
+        requireAssigner(currentUser);
 
         Task task = findTaskById(id);
 
@@ -108,27 +147,60 @@ public class TaskService {
     @Transactional
     public TaskResponse updateTaskStatus(
             Long id,
-            UpdateTaskStatusRequest request) {
+            UpdateTaskStatusRequest request,
+            AuthenticatedUser currentUser
+    ) {
 
-        Task task = findTaskById(id);
+        Task task = findAccessibleTaskById(id, currentUser);
 
         TaskStatus currentStatus = task.getStatus();
         TaskStatus nextStatus = request.status();
 
         if (!currentStatus.canTransitionTo(nextStatus)) {
             throw new InvalidTaskStatusTransitionException(
-                    currentStatus, nextStatus);
+                    currentStatus,
+                    nextStatus
+            );
         }
 
         task.setStatus(nextStatus);
 
         return taskMapper.toResponse(task);
-}
+    }
 
 
     private Task findTaskById(Long id) {
 
         return taskRepository.findById(id)
                 .orElseThrow(() -> new TaskNotFoundException(id));
+    }
+
+    private void requireAssigner(AuthenticatedUser currentUser) {
+
+        if (!currentUser.isAssigner()) {
+            throw new AccessDeniedException(
+                    "This operation requires the assigner role"
+            );
+        }
+    }
+
+    private Task findAccessibleTaskById(
+            Long id,
+            AuthenticatedUser currentUser
+    ) {
+
+        if (currentUser.isAssigner()) {
+            return findTaskById(id);
+        }
+
+        if (currentUser.isAssignee()) {
+            return taskRepository
+                    .findByIdAndAssigneeId(id, currentUser.userId())
+                    .orElseThrow(() -> new TaskNotFoundException(id));
+        }
+
+        throw new AccessDeniedException(
+                "No supported application role found"
+        );
     }
 }

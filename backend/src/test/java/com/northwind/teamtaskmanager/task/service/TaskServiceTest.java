@@ -1,5 +1,6 @@
 package com.northwind.teamtaskmanager.task.service;
 
+import com.northwind.teamtaskmanager.security.AuthenticatedUser;
 import com.northwind.teamtaskmanager.exception.TaskNotFoundException;
 import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
 import com.northwind.teamtaskmanager.task.dto.CreateTaskRequest;
@@ -23,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,6 +41,9 @@ class TaskServiceTest {
 
     @InjectMocks
     private TaskService taskService;
+
+    private static final AuthenticatedUser ASSIGNER =
+            new AuthenticatedUser("assigner-001", Set.of("ROLE_ASSIGNER"));
 
     private Task task;
     private TaskResponse taskResponse;
@@ -83,7 +88,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         TaskResponse result = taskService.createTask(
-                request, "assigner-001");
+                request, ASSIGNER);
 
         assertThat(result).isEqualTo(taskResponse);
 
@@ -103,7 +108,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, null);
+                taskService.getAllTasks(null, null, ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -121,7 +126,7 @@ class TaskServiceTest {
         when(taskMapper.toResponse(task))
                 .thenReturn(taskResponse);
 
-        TaskResponse result = taskService.getTaskById(1L);
+        TaskResponse result = taskService.getTaskById(1L, ASSIGNER);
 
         assertThat(result).isEqualTo(taskResponse);
 
@@ -135,7 +140,7 @@ class TaskServiceTest {
         when(taskRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> taskService.getTaskById(99L))
+        assertThatThrownBy(() -> taskService.getTaskById(99L, ASSIGNER))
                 .isInstanceOf(TaskNotFoundException.class)
                 .hasMessageContaining("99");
 
@@ -166,7 +171,7 @@ class TaskServiceTest {
                 .thenAnswer(invocation ->
                         new TaskMapper().toResponse(task));
 
-        TaskResponse result = taskService.updateTask(1L, request);
+        TaskResponse result = taskService.updateTask(1L, request, ASSIGNER);
 
         assertThat(result.title()).isEqualTo("Updated title");
         assertThat(result.priority()).isEqualTo(TaskPriority.HIGH);
@@ -183,7 +188,7 @@ class TaskServiceTest {
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.of(task));
 
-        taskService.deleteTask(1L);
+        taskService.deleteTask(1L, ASSIGNER);
 
         verify(taskRepository).findById(1L);
         verify(taskRepository).delete(task);
@@ -205,7 +210,7 @@ class TaskServiceTest {
                         new TaskMapper().toResponse(task));
 
         TaskResponse result =
-                taskService.updateTaskStatus(1L, request);
+                taskService.updateTaskStatus(1L, request, ASSIGNER);
 
         assertThat(task.getStatus())
                 .isEqualTo(TaskStatus.IN_PROGRESS);
@@ -227,7 +232,7 @@ class TaskServiceTest {
                 .thenReturn(Optional.of(task));
 
         assertThatThrownBy(() ->
-                taskService.updateTaskStatus(1L, request))
+                taskService.updateTaskStatus(1L, request, ASSIGNER))
                 .isInstanceOf(
                         InvalidTaskStatusTransitionException.class);
 
@@ -249,7 +254,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(TaskStatus.TODO, null);
+                taskService.getAllTasks(TaskStatus.TODO, null, ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -271,7 +276,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, "assignee-001");
+                taskService.getAllTasks(null, "assignee-001", ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -295,7 +300,7 @@ class TaskServiceTest {
 
         List<TaskResponse> result =
                 taskService.getAllTasks(
-                        TaskStatus.TODO, "assignee-001");
+                        TaskStatus.TODO, "assignee-001", ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -314,7 +319,7 @@ class TaskServiceTest {
                 .thenReturn(List.of());
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, null);
+                taskService.getAllTasks(null, null, ASSIGNER);
 
         assertThat(result).isEmpty();
 

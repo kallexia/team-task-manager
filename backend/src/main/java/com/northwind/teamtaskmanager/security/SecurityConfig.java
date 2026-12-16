@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 @EnableWebSecurity
@@ -47,10 +48,41 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
 
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/tasks", "/api/tasks/**")
-                    .hasRole("ASSIGNER")
-                .anyRequest().denyAll())
 
+                // Task retrieval: assigners and assignees
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/tasks",
+                    "/api/tasks/{id}"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Task creation: assigners only
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/tasks"
+                ).hasRole("ASSIGNER")
+
+                // Task editing: assigners only
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/api/tasks/{id}"
+                ).hasRole("ASSIGNER")
+
+                // Task deletion: assigners only
+                .requestMatchers(
+                    HttpMethod.DELETE,
+                    "/api/tasks/{id}"
+                ).hasRole("ASSIGNER")
+
+                // Status updates: assigners and assignees
+                .requestMatchers(
+                    HttpMethod.PATCH,
+                    "/api/tasks/{id}/status"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Deny all other requests
+                .anyRequest().denyAll()
+            )
             .oauth2ResourceServer(oauth2 -> oauth2
                 .jwt(jwt -> jwt
                     .jwtAuthenticationConverter(jwtConverter)));
