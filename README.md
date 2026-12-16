@@ -33,16 +33,16 @@ a technical assessment.
 - JWT signature, issuer, expiration and audience validation
 - Keycloak realm role mapping
 - Stateless API security and CORS configuration
+- Role-based authorization and task ownership enforcement
+- Eligible assignee lookup and assignment validation
+- Keycloak Admin API integration and batch display name resolution
+- Automated authentication, authorization and identity service tests
 
 ### Planned Features
 
-- Complete role-based authorization (Assigner and Assignee)
-- Task ownership enforcement
-- User identity and assignee management
 - Angular authentication integration
 - Angular task management interface
 - Full Docker Compose deployment
-
 
 
 ## Technology Stack
@@ -97,13 +97,19 @@ with internal architectural layers.
 com.northwind.teamtaskmanager/
 ├── exception/
 ├── security/
-└── task/
+├── task/
+│   ├── controller/
+│   ├── dto/
+│   ├── entity/
+│   ├── enums/
+│   ├── mapper/
+│   ├── repository/
+│   └── service/
+└── user/
+    ├── client/
+    ├── config/
     ├── controller/
     ├── dto/
-    ├── entity/
-    ├── enums/
-    ├── mapper/
-    ├── repository/
     └── service/
 ```
 
@@ -119,6 +125,8 @@ com.northwind.teamtaskmanager/
 | Mapper | Conversion between entities and DTOs |
 | Exception | Centralized exception handling |
 | Security | JWT authentication, role mapping and access control |
+| Client | External identity provider communication |
+| Config | Identity provider configuration properties |
 
 This structure promotes separation of concerns,
 maintainability and feature-level cohesion.
@@ -139,7 +147,9 @@ and OpenID Connect standards.
 |---|---|
 | Realm | `team-task-manager` |
 | Frontend Client | `team-task-manager-frontend` |
-| Client Type | Public |
+| Frontend Client Type | Public |
+| Backend Client | `team-task-manager-backend` (confidential) |
+| Backend Client Flow | Client Credentials |
 | Authentication Flow | Authorization Code with PKCE (S256) |
 | API Audience | `team-task-manager-api` |
 | Application Roles | `assigner`, `assignee` |
@@ -153,6 +163,11 @@ already exist.
 Exported signing and encryption key providers have been
 removed so that fresh installations generate their own
 cryptographic keys.
+
+The confidential backend client is configured in the local Keycloak
+instance. Synchronizing its configuration and service account permissions
+with the realm export, and verifying a fresh import, are pending in the
+deployment phase.
 
 ### Backend Security
 
@@ -187,6 +202,75 @@ CSRF protection is disabled because the REST API uses
 bearer tokens in the Authorization header rather than
 cookie-based authentication.
 
+### Authorization and Task Ownership
+
+Authorization is enforced at two levels:
+
+- `SecurityConfig` restricts HTTP methods and endpoints by application role.
+- `TaskService` enforces business permissions and task ownership using the
+  authenticated identity supplied by `AuthenticatedUserFactory`.
+
+Assignees can retrieve and change the status of their own tasks only.
+Ownership is enforced through repository queries scoped to the JWT subject.
+Cross-user access returns `404 Not Found` to avoid revealing task existence.
+Assignees cannot supply task-list filters. Assigners can access all tasks
+and use the available filters. If both roles are present, assigner
+permissions take precedence.
+
+### Identity and Assignee Management
+
+Keycloak is the source of truth for user identities. The backend uses a
+confidential client and the OAuth 2.0 Client Credentials flow to access
+its Admin REST API. The service account uses read-only realm-management
+permissions (`view-users`, `query-users`, `view-realm`).
+
+- Only enabled users with the `assignee` role are eligible for assignment.
+- Assignee eligibility is checked before task creation or update.
+- Service access tokens are cached until shortly before expiration.
+- User retrieval is paginated; display names are resolved in batches rather
+  than through a separate request per task.
+- Display names use first and last names, falling back to username and,
+  for unresolved task identities, the stored user ID.
+- Identity provider failures are reported as `503 Service Unavailable`.
+
+### Authentication and API Request Sequence
+
+The following diagram describes the target browser flow. Angular
+integration is planned for Sprint 4; backend security and identity lookup
+are already implemented.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Angular
+    participant KC as Keycloak
+    participant API as Spring Boot API
+    participant DB as PostgreSQL
+    User->>UI: Open application
+    UI->>KC: Authorization Code flow with PKCE
+    KC-->>UI: Authorization code after login
+    UI->>KC: Exchange code with PKCE verifier
+    KC-->>UI: Access token
+    UI->>API: API request with Bearer token
+    API->>API: Validate JWT and endpoint permissions
+    alt Authentication or role check fails
+        API-->>UI: 401 or 403
+    else Authorized task request
+        API->>DB: Ownership-scoped or assigner query
+        alt Task not accessible or missing
+            API-->>UI: 404 Not Found
+        else Accessible tasks
+            opt Identity enrichment required
+                API->>KC: Client Credentials token if needed
+                KC-->>API: Service access token
+                API->>KC: Admin API user lookup
+                KC-->>API: User identities
+            end
+            API-->>UI: Task response
+        end
+    end
+```
+
 ### Authentication Verification
 
 | Test ID | Scenario | HTTP Status | Result |
@@ -201,31 +285,38 @@ cookie-based authentication.
 All six manual authentication scenarios have been
 successfully verified using the local development environment.
 
-The Angular authentication integration and task ownership
-enforcement are pending implementation.
+AUTH-04 was performed during the initial assigner-only security stage.
+The current role matrix below supersedes that temporary configuration.
+Subsequent manual authorization checks and automated security tests
+cover the implemented role and ownership restrictions. Angular integration
+and final end-to-end verification remain pending.
 
 
 ## REST API
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/tasks` | Retrieve tasks |
-| GET | `/api/tasks/{id}` | Retrieve a specific task |
-| POST | `/api/tasks` | Create a task |
-| PUT | `/api/tasks/{id}` | Update a task |
-| DELETE | `/api/tasks/{id}` | Delete a task |
-| PATCH | `/api/tasks/{id}/status` | Update task status |
+| Method | Endpoint | Description | Assigner | Assignee |
+|---|---|---|---|---|
+| GET | `/api/tasks` | Retrieve tasks | All tasks | Own tasks only |
+| GET | `/api/tasks/{id}` | Retrieve a specific task | Allowed | Own task only |
+| POST | `/api/tasks` | Create a task | Allowed | Forbidden |
+| PUT | `/api/tasks/{id}` | Update or reassign a task | Allowed | Forbidden |
+| DELETE | `/api/tasks/{id}` | Delete a task | Allowed | Forbidden |
+| PATCH | `/api/tasks/{id}/status` | Update task status | Allowed | Own task only |
+| GET | `/api/users/assignees` | Retrieve eligible assignees | Allowed | Forbidden |
+
+All allowed operations remain subject to business rules and request validation.
 
 ### Filtering and Sorting
 
-The task list endpoint supports optional query parameters:
+For assigners, the task list endpoint supports optional query parameters:
 
 | Parameter | Description |
 |---|---|
 | `status` | Filter tasks by status |
 | `assigneeId` | Filter tasks by assignee |
 
-Both filters can be combined.
+Both filters can be combined. Assignees receive only their own tasks and
+are forbidden from supplying either filter.
 
 Example:
 
@@ -238,12 +329,9 @@ Tasks are sorted by creation date in descending order.
 
 All task endpoints require a valid OAuth 2.0 bearer access token.
 
-At the current implementation stage, access to task endpoints
-is restricted to users with the assigner role.
-
-Assignee-specific permissions and task ownership enforcement
-will be introduced during the authorization implementation phase.
-
+Task responses include assignee and creator IDs together with their
+resolved display names. The eligible assignees endpoint returns user ID,
+username and display name.
 
 
 ## Task Lifecycle & Business Rules
@@ -274,6 +362,15 @@ stateDiagram-v2
   timestamps cannot be modified through the update endpoint.
 - User identifiers are stored as strings to support
   integration with Keycloak.
+- User identities are managed externally by Keycloak rather than duplicated
+  in the application database; no local user foreign key is required.
+- Creator identity is derived from the validated JWT, not from request data.
+- Batch identity resolution reduces per-task network requests. The current
+  implementation retrieves paginated realm users; a more targeted lookup
+  or bounded identity cache may be appropriate for larger deployments.
+- Identity enrichment introduces a runtime dependency on Keycloak. A provider
+  outage can affect task reads as well as writes. Database transactions do
+  not provide atomic consistency across Keycloak and PostgreSQL.
 
 ## Validation & Error Handling
 
@@ -289,16 +386,16 @@ following RFC 9457.
 | 200 OK | Successful retrieval or update |
 | 201 Created | Successful task creation |
 | 204 No Content | Successful task deletion |
-| 400 Bad Request | Invalid request data or parameters |
+| 400 Bad Request | Invalid request data, parameters or ineligible assignee |
 | 401 Unauthorized | Missing or invalid access token |
 | 403 Forbidden | Insufficient permissions to access the resource |
-| 404 Not Found | Task does not exist |
+| 404 Not Found | Task does not exist or is not accessible to the assignee |
 | 409 Conflict | Invalid task status transition |
+| 503 Service Unavailable | Identity provider unavailable |
 
-Authentication and authorization failures are handled
-by Spring Security independently of the application's
-centralized exception handler.
-
+Authentication and access-denied failures are handled by Spring Security.
+Business exceptions, including inaccessible tasks, invalid assignees and
+identity provider failures, are mapped by the centralized exception handler.
 
 
 ## Prerequisites
@@ -350,6 +447,33 @@ before testing authenticated API requests.
 
 ### 2. Start the Backend
 
+For the current local development setup, configure the confidential client
+in Keycloak with service accounts enabled and the read-only permissions
+listed above. Obtain its client secret from the Keycloak Admin Console and
+provide it to the backend process through the environment. Do not commit
+real client secrets or include them in the frontend.
+
+| Environment variable | Local default / purpose |
+|---|---|
+| `KEYCLOAK_SERVER_URL` | `http://localhost:8081` |
+| `KEYCLOAK_REALM` | `team-task-manager` |
+| `KEYCLOAK_CLIENT_ID` | `team-task-manager-backend` |
+| `KEYCLOAK_CLIENT_SECRET` | Required for Admin API calls; no default secret |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8081/realms/team-task-manager` |
+| `KEYCLOAK_JWK_SET_URI` | `http://localhost:8081/realms/team-task-manager/protocol/openid-connect/certs` |
+| `KEYCLOAK_AUDIENCE` | `team-task-manager-api` |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:4200` |
+
+In PowerShell, set the secret without typing its value into command history:
+
+```powershell
+$credential = Get-Credential -UserName "team-task-manager-backend" -Message "Enter the Keycloak client secret as the password"
+$env:KEYCLOAK_CLIENT_SECRET = $credential.GetNetworkCredential().Password
+```
+
+Start the backend from the same terminal. Reproducible service account
+configuration and full Docker Compose startup are pending Sprint 5.
+
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
@@ -391,10 +515,18 @@ repository integration tests and MVC slice tests.
 |---|---|---:|
 | TaskRepositoryTest | Integration | 9 |
 | TaskStatusTest | Unit | 17 |
-| TaskMapperTest | Unit | 7 |
-| TaskServiceTest | Unit | 12 |
+| TaskMapperTest | Unit | 8 |
+| TaskServiceTest | Unit | 29 |
 | TaskControllerTest | MVC Slice | 16 |
-| **Total** | | **61** |
+| KeycloakJwtAuthenticationConverterTest | Unit | 6 |
+| SecurityAuthorizationTest | MVC Security Slice | 15 |
+| UserServiceTest | Unit | 12 |
+| Application context smoke test | Integration | 1 |
+| **Expected total** | | **113** |
+
+The full backend regression test suite has been
+successfully executed, with all 113 automated tests
+passing and no failures, errors or skipped tests.
 
 ### Repository Integration Tests
 
@@ -461,18 +593,24 @@ Windows PowerShell:
 - Request validation
 - Exception handling
 
-Security filters are disabled exclusively in the
-current MVC slice tests to isolate controller behavior.
+- JWT role conversion and unsupported or missing claims
+- Endpoint-level role enforcement and deny-by-default behavior
+- Task ownership, cross-user access and reassignment
+- Assignee eligibility and identity provider failure handling
+
+`TaskControllerTest` disables security filters to isolate controller
+behavior. `SecurityAuthorizationTest` enables the actual security filter
+chain and JWT converter, using a mocked decoder and mocked services.
+Service unit tests use mocked dependencies to verify business rules and
+prevent unauthorized mutations.
 
 Manual authentication verification has been completed
 using real access tokens issued by Keycloak.
 
-The full backend regression test suite has been
-successfully executed following the security integration.
-
-Dedicated automated authorization and task ownership
-tests will be added during the authorization phase.
-
+The targeted authorization and identity tests have passed. Mocked tests
+complement, but do not replace, live token validation, Admin API integration
+and end-to-end testing. Final end-to-end verification and temporary manual
+test data cleanup are planned for Sprint 6.
 
 
 ## Development Status
@@ -496,14 +634,15 @@ and authentication infrastructure have been completed.
 - JWT validation and realm role mapping
 - Spring Security configuration
 - Manual authentication verification
-- Backend regression testing
+- Backend regression testing (earlier integration stages)
+- Role-based authorization and task ownership enforcement
+- User identity and eligible assignee lookup
+- Automated authorization and assignment validation tests
 
 ### Upcoming
 
-- Complete role-based authorization
-- Task ownership enforcement
-- User identity and assignee lookup
-- Automated authorization tests
+- Synchronize confidential client and service account realm configuration
+- Verify fresh realm import and reproducible secret provisioning
 - Angular authentication integration
 - Angular task management interface
 - Full Docker Compose deployment
