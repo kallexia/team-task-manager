@@ -1,0 +1,132 @@
+<div class="table-container">
+
+  <table class="task-table" aria-label="Task list">
+
+    <thead>
+      <tr>
+        <th scope="col">Title</th>
+        <th scope="col">Status</th>
+        <th scope="col">Priority</th>
+        <th scope="col">Deadline</th>
+        <th scope="col">Assignee</th>
+        <th scope="col">Created by</th>
+        <th scope="col">Created at</th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+
+    <tbody>
+
+      @for (task of tasks(); track task.id) {
+
+        <tr>
+
+          <td class="task-title">
+            {{ task.title }}
+          </td>
+
+          <td>
+            <span
+                class="status-badge"
+                [class]="'status-' + task.status.toLowerCase()">
+
+                {{ statusLabels[task.status] }}
+
+            </span>
+          </td>
+
+          <td>
+            <span
+                class="priority-indicator"
+                [class]="'priority-' + task.priority.toLowerCase()">
+
+                {{ priorityLabels[task.priority] }}
+
+            </span>
+          </td>
+
+          <td>
+            <div
+                class="deadline-container"
+                [class.overdue]="task.overdue">
+
+                <span>
+                {{ task.deadline | date:'dd MMM yyyy' }}
+                </span>
+
+                @if (task.overdue) {
+                <span class="overdue-label">
+                    Overdue
+                </span>
+                }
+
+            </div>
+          </td>
+
+          <td>
+            {{ task.assigneeDisplayName }}
+          </td>
+
+          <td>
+            {{ task.createdByDisplayName }}
+          </td>
+
+          <td>
+            {{ task.createdAt | date:'dd MMM yyyy, HH:mm' }}
+          </td>
+
+          <td class="task-actions">
+
+            <button
+                type="button"
+                class="action-button"
+                [disabled]="viewDisabled()"
+                (click)="viewTask.emit(task.id)">
+
+                View
+
+            </button>
+            
+            @if (isAssigner()) {
+
+            <button
+                type="button"
+                class="edit-button"
+                [disabled]="actionsDisabled()"
+                (click)="editTask.emit(task)">
+
+                Edit
+
+            </button>
+
+            <button
+                type="button"
+                class="delete-button"
+                [disabled]="deleteDisabled()"
+                (click)="deleteTask.emit(task)">
+
+                Delete
+
+            </button>
+
+            }
+
+            </td>
+
+        </tr>
+
+      } @empty {
+
+        <tr>
+          <td colspan="8" class="empty-state">
+            No tasks found.
+          </td>
+        </tr>
+
+      }
+
+    </tbody>
+
+  </table>
+
+</div>

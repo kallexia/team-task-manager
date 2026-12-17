@@ -1,0 +1,188 @@
+<dialog
+  #formDialog
+  class="form-dialog"
+  aria-labelledby="task-form-heading"
+  (cancel)="onCancel($event)"
+  (close)="onClosed()">
+
+  <div class="dialog-header">
+
+    <h2 id="task-form-heading">
+      {{ task() ? 'Edit Task' : 'Create Task' }}
+    </h2>
+
+    <button
+      type="button"
+      class="close-icon"
+      aria-label="Close task form"
+      [disabled]="saving()"
+      (click)="close()">
+
+      &times;
+
+    </button>
+
+  </div>
+
+  <form
+    [formGroup]="form"
+    (ngSubmit)="submit()">
+
+    <fieldset [disabled]="saving()">
+
+      <div class="form-content">
+
+        <div class="form-field">
+
+          <label for="task-title">Title *</label>
+
+          <input
+            id="task-title"
+            type="text"
+            formControlName="title"
+            maxlength="255"
+            required
+            placeholder="Enter task title">
+
+          @if (
+            form.controls.title.touched &&
+            form.controls.title.invalid
+          ) {
+            <small class="validation-error">
+              Enter a valid title (maximum 255 characters).
+            </small>
+          }
+
+        </div>
+
+        <div class="form-field">
+
+          <label for="task-description">
+            Description
+          </label>
+
+          <textarea
+            id="task-description"
+            formControlName="description"
+            rows="4"
+            placeholder="Enter task description">
+          </textarea>
+
+        </div>
+
+        <div class="form-row">
+
+          <div class="form-field">
+
+            <label for="task-priority">Priority *</label>
+
+            <select
+              id="task-priority"
+              formControlName="priority"
+              required>
+
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+
+            </select>
+
+          </div>
+
+          <div class="form-field">
+
+            <label for="task-deadline">Deadline *</label>
+
+            <input
+              id="task-deadline"
+              type="date"
+              formControlName="deadline"
+              required>
+
+            @if (
+              form.controls.deadline.touched &&
+              form.controls.deadline.invalid
+            ) {
+              <small class="validation-error">
+                Deadline is required.
+              </small>
+            }
+
+          </div>
+
+        </div>
+
+        <div class="form-field">
+
+          <label for="task-assignee">Assignee *</label>
+
+          <select
+            id="task-assignee"
+            formControlName="assigneeId"
+            required>
+
+            <option value="">Select an assignee</option>
+
+            @for (assignee of assignees(); track assignee.id) {
+
+              <option [value]="assignee.id">
+                {{ assignee.displayName }}
+              </option>
+
+            }
+
+          </select>
+
+          @if (
+            form.controls.assigneeId.touched &&
+            form.controls.assigneeId.invalid
+          ) {
+            <small class="validation-error">
+              Please select an assignee.
+            </small>
+          }
+
+        </div>
+
+        @if (serverError()) {
+
+          <p class="server-error" role="alert">
+            {{ serverError() }}
+          </p>
+
+        }
+
+      </div>
+
+    </fieldset>
+
+    <div class="dialog-footer">
+
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="saving()"
+        (click)="close()">
+
+        Cancel
+
+      </button>
+
+      <button
+        type="submit"
+        class="primary-button"
+        [disabled]="saving()">
+
+        @if (saving()) {
+          Saving...
+        } @else {
+          {{ task() ? 'Save Changes' : 'Create Task' }}
+        }
+
+      </button>
+
+    </div>
+
+  </form>
+
+</dialog>

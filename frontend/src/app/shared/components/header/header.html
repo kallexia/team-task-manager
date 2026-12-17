@@ -1,0 +1,35 @@
+<header class="app-header">
+
+  <div class="brand">
+    <span class="app-title">Team Task Manager</span>
+    <span class="company-name">Northwind Studio</span>
+  </div>
+
+  <div class="user-section">
+
+    <div class="user-info">
+      <span class="user-name">{{ displayName }}</span>
+      <span class="user-role">{{ role }}</span>
+    </div>
+
+    <button
+    type="button"
+    class="logout-button"
+    [disabled]="loggingOut()"
+    (click)="logout()">
+
+    {{ loggingOut() ? 'Logging out...' : 'Logout' }}
+
+    </button>
+
+    @if (logoutError()) {
+
+    <p class="logout-error" role="alert">
+        {{ logoutError() }}
+    </p>
+
+    }
+
+  </div>
+
+</header>
