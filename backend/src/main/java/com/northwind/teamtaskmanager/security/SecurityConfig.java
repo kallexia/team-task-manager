@@ -48,7 +48,16 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
 
             .authorizeHttpRequests(auth -> auth
-
+                // OpenAPI documentation and Swagger UI
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml",
+                    "/swagger-ui.html",
+                    "/swagger-ui/**"
+                ).permitAll()
+                
                 // Task retrieval: assigners and assignees
                 .requestMatchers(
                     HttpMethod.GET,
