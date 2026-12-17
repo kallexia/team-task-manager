@@ -11,38 +11,57 @@ The application aims to provide a centralized environment
 for managing tasks, monitoring deadlines and controlling
 access based on user roles.
 
-This project is currently under development as part of
-a technical assessment.
+This project was developed as part of a technical assessment,
+delivering a full-stack task management application with
+role-based access control, automated testing and containerized
+deployment.
 
 
-## Features
+## 
 
 ### Implemented Backend Features
 
-- Task creation, editing and deletion
-- Task assignment and reassignment
-- Task lifecycle and priority management
-- Deadline and overdue task tracking
-- Task filtering and sorting
+- REST API for task management
+- Task creation, editing, deletion and reassignment
+- Task lifecycle and business rule enforcement
+- Server-side filtering and sorting
+- PostgreSQL persistence with Spring Data JPA
+- Flyway database schema management
 - Request validation and centralized exception handling
-- Automated unit and integration tests
-- Database schema management through Flyway
-- Keycloak authentication infrastructure
-- Automatic Keycloak realm import
 - OAuth 2.0 Resource Server integration
 - JWT signature, issuer, expiration and audience validation
-- Keycloak realm role mapping
-- Stateless API security and CORS configuration
 - Role-based authorization and task ownership enforcement
+- Keycloak Admin API integration
 - Eligible assignee lookup and assignment validation
-- Keycloak Admin API integration and batch display name resolution
-- Automated authentication, authorization and identity service tests
+- Batch user identity and display name resolution
+- Automated unit and integration tests
 
-### Planned Features
+### Implemented Frontend Features
 
-- Angular authentication integration
-- Angular task management interface
-- Full Docker Compose deployment
+- Keycloak authentication and logout
+- Role-based user interface
+- Task list and task details
+- Task creation, editing and deletion
+- Task assignment and reassignment
+- Task status management
+- Server-side filtering by status and assignee
+- Deadline and overdue task indicators
+- Reactive forms and client-side validation
+- Confirmation dialogs
+- Loading, empty and error states
+- Centralized API error handling
+- Automated component and business logic tests
+
+### Deployment Features
+
+- Multi-stage Docker builds for backend and frontend
+- Nginx-based Angular application hosting
+- Docker Compose orchestration
+- Service health checks and startup dependencies
+- Automatic Keycloak realm import
+- Automatic Flyway database migrations
+- Persistent PostgreSQL storage
+- Automatic demo data initialization
 
 
 ## Technology Stack
@@ -63,6 +82,9 @@ a technical assessment.
 | Frontend Package Manager | npm |
 | Containerization | Docker, Docker Compose |
 | Version Control | Git, GitHub |
+| Frontend Testing | Vitest, Angular TestBed |
+| Web Server | Nginx |
+| Frontend Authentication | keycloak-js |
 
 
 ## Project Structure
@@ -87,6 +109,109 @@ team-task-manager/
 - `postgres/init/`: PostgreSQL initialization scripts.
 - `docker-compose.yml`: Container configuration.
 - `.gitignore`: Version control exclusion rules.
+
+## Quick Start with Docker Compose
+
+The application is designed to run as a complete
+containerized stack.
+
+### Prerequisites
+
+- Docker
+- Docker Compose
+- Git
+
+Java, Maven and Node.js are not required on the host
+when running the containerized application.
+
+### Start the Application
+
+Clone the repository and navigate to its root directory.
+
+Build and start all services:
+
+```bash
+docker compose up --build -d
+```
+
+Check the service status:
+
+```bash
+docker compose ps
+```
+
+Once the services are ready, open the application:
+
+http://localhost:4200
+
+### Available Services
+
+| Service | Address |
+|---|---|
+| Angular Frontend | http://localhost:4200 |
+| Spring Boot Backend | http://localhost:8080 |
+| Keycloak Admin Console | http://localhost:8081/admin/ |
+| PostgreSQL | localhost:5433 |
+
+### Stop the Application
+
+```bash
+docker compose down
+```
+
+Database contents and Keycloak configuration are preserved
+in the PostgreSQL Docker volume.
+
+Removing volumes with `docker compose down -v` permanently
+deletes stored application data and Keycloak database contents.
+
+## Demo Users
+
+The Keycloak realm includes three demo application users.
+
+| Username | Password | Role |
+|---|---|---|
+| assigner1 | Assigner123! | Assigner |
+| assignee1 | Assignee123! | Assignee |
+| assignee2 | Assignee456! | Assignee |
+
+These accounts are intended exclusively for local
+demonstration and assessment purposes.
+
+## Demo Data
+
+The Docker Compose environment automatically loads
+40 sample tasks representing a fictional digital studio workflow.
+
+The data includes activities related to client requirements,
+UI design, website development, marketing, quality assurance
+and project delivery.
+
+### Task Distribution
+
+| Status | Number of Tasks |
+|---|---:|
+| TODO | 12 |
+| IN_PROGRESS | 12 |
+| BLOCKED | 6 |
+| DONE | 10 |
+| Total | 40 |
+
+Each assignee initially receives 20 tasks.
+
+The demo dataset includes different priorities and deadlines,
+allowing the evaluator to explore filtering, task ownership,
+status transitions and overdue task indicators.
+
+Demo data is initialized through a dedicated Flyway migration:
+
+`backend/src/main/resources/db/demo/V2__seed_demo_tasks.sql`
+
+The migration is enabled in the Docker Compose environment
+and excluded from the automated test database configuration.
+
+Flyway tracks executed migrations, preventing duplicate
+demo records during normal application restarts.
 
 ## Backend Architecture
 
@@ -164,10 +289,21 @@ Exported signing and encryption key providers have been
 removed so that fresh installations generate their own
 cryptographic keys.
 
-The confidential backend client is configured in the local Keycloak
-instance. Synchronizing its configuration and service account permissions
-with the realm export, and verifying a fresh import, are pending in the
-deployment phase.
+The realm configuration includes both the public frontend
+client and the confidential backend client.
+
+The backend service account is configured with the
+required realm-management permissions.
+
+The backend client secret is supplied through environment
+configuration and resolved during realm import, rather
+than being stored directly in the realm JSON.
+
+The Docker Compose configuration provides shared
+client-secret configuration for Keycloak and the backend.
+
+Demo credentials and configuration defaults are intended
+for local development and assessment only.
 
 ### Backend Security
 
@@ -235,9 +371,9 @@ permissions (`view-users`, `query-users`, `view-realm`).
 
 ### Authentication and API Request Sequence
 
-The following diagram describes the target browser flow. Angular
-integration is planned for Sprint 4; backend security and identity lookup
-are already implemented.
+The following diagram illustrates the implemented browser
+authentication flow and authenticated API communication
+between Angular, Keycloak, Spring Boot and PostgreSQL.
 
 ```mermaid
 sequenceDiagram
@@ -288,8 +424,14 @@ successfully verified using the local development environment.
 AUTH-04 was performed during the initial assigner-only security stage.
 The current role matrix below supersedes that temporary configuration.
 Subsequent manual authorization checks and automated security tests
-cover the implemented role and ownership restrictions. Angular integration
-and final end-to-end verification remain pending.
+cover the implemented role and ownership restrictions. 
+
+The Angular authentication integration and end-to-end
+verification have been successfully completed.
+
+Live security regression tests using the containerized
+application confirmed authentication, role enforcement,
+task ownership and restricted endpoint access.
 
 
 ## REST API
@@ -447,11 +589,15 @@ before testing authenticated API requests.
 
 ### 2. Start the Backend
 
-For the current local development setup, configure the confidential client
-in Keycloak with service accounts enabled and the read-only permissions
-listed above. Obtain its client secret from the Keycloak Admin Console and
-provide it to the backend process through the environment. Do not commit
-real client secrets or include them in the frontend.
+The confidential backend client and its service account
+configuration are included in the Keycloak realm import.
+
+For standalone backend development, provide the backend
+process with the client secret matching the imported
+Keycloak configuration.
+
+Do not expose production secrets in the repository
+or frontend application.
 
 | Environment variable | Local default / purpose |
 |---|---|
@@ -471,8 +617,7 @@ $credential = Get-Credential -UserName "team-task-manager-backend" -Message "Ent
 $env:KEYCLOAK_CLIENT_SECRET = $credential.GetNetworkCredential().Password
 ```
 
-Start the backend from the same terminal. Reproducible service account
-configuration and full Docker Compose startup are pending Sprint 5.
+Start the backend from the same terminal.
 
 ```powershell
 cd backend
@@ -522,7 +667,7 @@ repository integration tests and MVC slice tests.
 | SecurityAuthorizationTest | MVC Security Slice | 15 |
 | UserServiceTest | Unit | 12 |
 | Application context smoke test | Integration | 1 |
-| **Expected total** | | **113** |
+|| **Total** | **113** |
 
 The full backend regression test suite has been
 successfully executed, with all 113 automated tests
@@ -574,13 +719,13 @@ From the backend directory:
 Linux/macOS:
 
 ```bash
-./mvnw clean test -Dspring.profiles.active=test
+./mvnw clean test -Dspring.profiles.active=test test
 ```
 
 Windows PowerShell:
 
 ```powershell
-.\mvnw.cmd clean test "-Dspring.profiles.active=test"
+.\mvnw.cmd clean test "-Dspring.profiles.active=test" test
 ```
 
 ### Testing Scope
@@ -607,47 +752,95 @@ prevent unauthorized mutations.
 Manual authentication verification has been completed
 using real access tokens issued by Keycloak.
 
-The targeted authorization and identity tests have passed. Mocked tests
-complement, but do not replace, live token validation, Admin API integration
-and end-to-end testing. Final end-to-end verification and temporary manual
-test data cleanup are planned for Sprint 6.
+## Frontend Testing
+
+The Angular frontend includes automated tests using
+Vitest and Angular TestBed.
+
+### Test Suite Overview
+
+| Test Suite | Test Cases |
+|---|---:|
+| App | 2 |
+| Header | 6 |
+| Task List | 45 |
+| Task Table | 16 |
+| Task Details | 17 |
+| Task Filters | 6 |
+| Task Form | 12 |
+| Confirm Dialog | 9 |
+| Task Status Transitions | 4 |
+| API Error Handler | 11 |
+| **Total** | **128** |
+
+### Running Frontend Tests
+
+From the frontend directory:
+
+```bash
+npm ci
+npm test -- --watch=false
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+## Final Verification Results
+
+The final regression testing was completed successfully.
+
+| Verification | Tests Passed | Result |
+|---|---:|---|
+| Backend Automated Tests | 113/113 | PASS |
+| Frontend Automated Tests | 128/128 | PASS |
+| **Total Automated Tests** | **241/241** | **PASS** |
+| Manual Security E2E Tests | 7/7 | PASS |
+| Frontend Production Build | - | PASS |
+| Docker Image Builds | - | PASS |
+| Docker Persistence Verification | - | PASS |
+| Demo Data Initialization | - | PASS |
+
+All automated tests completed without failures.
+
+Manual end-to-end testing additionally covered both
+application roles, task management operations, ownership
+restrictions, filtering, status transitions and overdue
+task indicators.
 
 
 ## Development Status
 
-The initial project setup, core backend implementation
-and authentication infrastructure have been completed.
+The core application features required by the technical
+assessment have been implemented.
 
-### Completed
+The application includes a complete Angular frontend,
+Spring Boot REST API, PostgreSQL persistence, Keycloak
+authentication and role-based authorization.
 
-- Development environment and project initialization
-- PostgreSQL configuration
-- Database schema and Flyway migrations
-- Task domain model and persistence layer
-- REST API and CRUD operations
-- Task lifecycle and filtering
-- Request validation and exception handling
-- Automated backend tests
-- Keycloak configuration and realm initialization
-- Automatic realm import
-- OAuth 2.0 / OpenID Connect integration
-- JWT validation and realm role mapping
-- Spring Security configuration
-- Manual authentication verification
-- Backend regression testing (earlier integration stages)
-- Role-based authorization and task ownership enforcement
-- User identity and eligible assignee lookup
-- Automated authorization and assignment validation tests
+The existing Docker environment, automated regression
+tests and manual end-to-end scenarios have been
+successfully verified.
 
-### Upcoming
+## Future Improvements
 
-- Synchronize confidential client and service account realm configuration
-- Verify fresh realm import and reproducible secret provisioning
-- Angular authentication integration
-- Angular task management interface
-- Full Docker Compose deployment
-- End-to-end testing and final documentation
+Given additional development time, the following
+improvements could be considered:
 
-The application is currently under development
-and is not yet ready for production use.
+- Task comments and collaboration features
+- Task status change history and audit logging
+- Server-side pagination and task search
+- OpenAPI/Swagger documentation
+- CI/CD pipeline for automated builds and tests
+- Browser-based automated end-to-end tests
+- Automated code coverage reporting
+- Optimized identity lookup and bounded caching
+- Centralized logging and application monitoring
+- Production-grade HTTPS and secrets management
+- Ongoing dependency security updates
 
+The application is intended for technical assessment
+and demonstration purposes. It has not been hardened
+for production deployment.
