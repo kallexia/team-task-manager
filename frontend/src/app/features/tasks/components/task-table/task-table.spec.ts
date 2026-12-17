@@ -192,4 +192,77 @@ describe('TaskTable', () => {
 
   });
 
+
+  function showAssignerTasks(): void {
+    fixture.componentRef.setInput('tasks', [mockTask]);
+    fixture.componentRef.setInput('isAssigner', true);
+    fixture.detectChanges();
+  }
+
+  it('should hide edit and delete actions from an assignee', () => {
+    fixture.componentRef.setInput('tasks', [mockTask]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.action-button')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.edit-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.delete-button')).toBeNull();
+  });
+
+  it('should show edit and delete actions to an assigner', () => {
+    showAssignerTasks();
+    expect(fixture.nativeElement.querySelector('.edit-button')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.delete-button')).not.toBeNull();
+  });
+
+  it('should emit the selected task when Edit is clicked', () => {
+    showAssignerTasks();
+    const listener = vi.fn();
+    component.editTask.subscribe(listener);
+    fixture.nativeElement.querySelector('.edit-button').click();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(mockTask);
+  });
+
+  it('should emit the selected task when Delete is clicked', () => {
+    showAssignerTasks();
+    const listener = vi.fn();
+    component.deleteTask.subscribe(listener);
+    fixture.nativeElement.querySelector('.delete-button').click();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(mockTask);
+  });
+
+  it('should disable Edit when editing is blocked', () => {
+    showAssignerTasks();
+    fixture.componentRef.setInput('actionsDisabled', true);
+    fixture.detectChanges();
+    const listener = vi.fn();
+    component.editTask.subscribe(listener);
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.edit-button');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('should disable Delete when deletion is blocked', () => {
+    showAssignerTasks();
+    fixture.componentRef.setInput('deleteDisabled', true);
+    fixture.detectChanges();
+    const listener = vi.fn();
+    component.deleteTask.subscribe(listener);
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.delete-button');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('should disable View when viewing is blocked', () => {
+    showAssignerTasks();
+    fixture.componentRef.setInput('viewDisabled', true);
+    fixture.detectChanges();
+    const listener = vi.fn();
+    component.viewTask.subscribe(listener);
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.action-button');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
 });

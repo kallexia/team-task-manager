@@ -80,11 +80,36 @@
             <button
                 type="button"
                 class="action-button"
+                [disabled]="viewDisabled()"
                 (click)="viewTask.emit(task.id)">
 
                 View
 
             </button>
+            
+            @if (isAssigner()) {
+
+            <button
+                type="button"
+                class="edit-button"
+                [disabled]="actionsDisabled()"
+                (click)="editTask.emit(task)">
+
+                Edit
+
+            </button>
+
+            <button
+                type="button"
+                class="delete-button"
+                [disabled]="deleteDisabled()"
+                (click)="deleteTask.emit(task)">
+
+                Delete
+
+            </button>
+
+            }
 
             </td>
 

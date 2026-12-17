@@ -142,3 +142,53 @@
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+.edit-button {
+  margin-left: 8px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #172b42;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.edit-button:hover:not(:disabled) {
+  background-color: #f1f5f9;
+}
+
+.edit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.edit-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.delete-button {
+  margin-left: 8px;
+  padding: 6px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #b91c1c;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.delete-button:hover:not(:disabled) {
+  background-color: #fee2e2;
+}
+
+.delete-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.delete-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}

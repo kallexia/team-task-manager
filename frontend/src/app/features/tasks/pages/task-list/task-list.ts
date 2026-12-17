@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal
 } from '@angular/core';
@@ -20,10 +21,14 @@ import { TaskFilters } from '../../components/task-filters/task-filters';
 import { UserService } from '../../services/user.service';
 import { UserResponse } from '../../models/user-response';
 import { TaskStatus } from '../../models/task-status';
+import { TaskForm } from '../../components/task-form/task-form';
+import { CreateTaskRequest } from '../../models/create-task-request';
+import { UpdateTaskRequest } from '../../models/update-task-request';
+import { ConfirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog';
 
 @Component({
   selector: 'app-task-list',
-  imports: [Header, TaskTable, TaskDetails, TaskFilters],
+  imports: [Header, TaskTable, TaskDetails, TaskFilters, TaskForm, ConfirmDialog],
   templateUrl: './task-list.html',
   styleUrl: './task-list.css'
 })
@@ -37,23 +42,54 @@ export class TaskList implements OnInit {
   readonly tasks = signal<TaskResponse[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-
   readonly isAssigner = this.authService.isAssigner();
-
   readonly selectedTask = signal<TaskResponse | null>(null);
-
   readonly detailsLoading = signal(false);
-
   readonly detailsError = signal<string | null>(null);
   readonly assignees = signal<UserResponse[]>([]);
-
   readonly selectedStatus = signal<TaskStatus | ''>('');
-
   readonly selectedAssignee = signal('');
-
   readonly assigneesLoading = signal(false);
-
   readonly assigneesError = signal<string | null>(null);
+  readonly formOpen = signal(false);
+  readonly saving = signal(false);
+  readonly formError = signal<string | null>(null);
+  readonly editingTask = signal<TaskResponse | null>(null);
+  readonly taskToDelete = signal<TaskResponse | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+  readonly mutationInProgress = computed(() =>
+    this.saving() || this.deleting()
+  );
+
+  readonly dialogOpen = computed(() =>
+    this.formOpen() ||
+    this.selectedTask() !== null ||
+    this.taskToDelete() !== null ||
+    this.detailsLoading()
+  );
+
+  readonly actionsBlocked = computed(() =>
+    this.loading() ||
+    this.mutationInProgress() ||
+    this.dialogOpen()
+  );
+
+  readonly assigneesUnavailable = computed(() =>
+    this.assigneesLoading() ||
+    this.assigneesError() !== null ||
+    this.assignees().length === 0
+  );
+
+  readonly canManageTasks = computed(() =>
+    this.isAssigner &&
+    !this.actionsBlocked()
+  );
+
+  readonly canCreateOrEdit = computed(() =>
+    this.canManageTasks() &&
+    !this.assigneesUnavailable()
+  );
 
   ngOnInit(): void {
 
@@ -132,7 +168,7 @@ export class TaskList implements OnInit {
 
   openTaskDetails(id: number): void {
 
-    if (this.detailsLoading()) {
+    if (this.actionsBlocked()) {
       return;
     }
 
@@ -166,7 +202,7 @@ export class TaskList implements OnInit {
 
   onStatusChanged(status: TaskStatus | ''): void {
 
-    if (!this.isAssigner || this.loading()) {
+    if (!this.isAssigner || this.actionsBlocked()) {
       return;
     }
 
@@ -177,7 +213,7 @@ export class TaskList implements OnInit {
 
   onAssigneeChanged(assigneeId: string): void {
 
-    if (!this.isAssigner || this.loading()) {
+    if (!this.isAssigner || this.actionsBlocked()) {
       return;
     }
 
@@ -188,13 +224,222 @@ export class TaskList implements OnInit {
 
   clearFilters(): void {
 
-    if (!this.isAssigner || this.loading()) {
+    if (!this.isAssigner || this.actionsBlocked()) {
       return;
     }
 
     this.selectedStatus.set('');
+
     this.selectedAssignee.set('');
 
     this.loadTasks();
+  }
+
+  openCreateForm(): void {
+
+    if (!this.canCreateOrEdit()) {
+      return;
+    }
+
+    this.editingTask.set(null);
+
+    this.formError.set(null);
+
+    this.formOpen.set(true);
+  }
+
+  closeTaskForm(): void {
+
+    if (this.saving()) {
+      return;
+    }
+
+    this.formOpen.set(false);
+
+    this.editingTask.set(null);
+
+    this.formError.set(null);
+  }
+
+  createTask(request: CreateTaskRequest): void {
+
+    if (
+      this.editingTask() !== null ||
+      !this.isAssigner ||
+      !this.formOpen() ||
+      this.mutationInProgress() ||
+      this.loading()
+    ) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    this.formError.set(null);
+
+    this.taskService.createTask(request)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false))
+      )
+      .subscribe({
+
+        next: () => {
+
+          this.formOpen.set(false);
+
+          this.loadTasks();
+
+        },
+
+        error: () => {
+
+          this.formError.set(
+            'Unable to create task. Please try again.'
+          );
+
+        }
+
+      });
+  }
+
+  openEditForm(task: TaskResponse): void {
+
+    if (!this.canCreateOrEdit()) {
+      return;
+    }
+
+    this.editingTask.set(task);
+
+    this.formError.set(null);
+
+    this.formOpen.set(true);
+  }
+
+  submitTaskForm(request: CreateTaskRequest): void {
+
+    const task = this.editingTask();
+
+    if (task) {
+
+      this.updateTask(task.id, request);
+
+    } else {
+
+      this.createTask(request);
+
+    }
+  }
+
+  updateTask(
+    taskId: number,
+    request: UpdateTaskRequest
+  ): void {
+
+    if (
+      !this.isAssigner ||
+      !this.formOpen() ||
+      this.editingTask()?.id !== taskId ||
+      this.mutationInProgress() ||
+      this.loading()
+    ) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    this.formError.set(null);
+
+    this.taskService.updateTask(taskId, request)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false))
+      )
+      .subscribe({
+
+        next: () => {
+
+          this.formOpen.set(false);
+
+          this.editingTask.set(null);
+
+          this.loadTasks();
+
+        },
+
+        error: () => {
+
+          this.formError.set(
+            'Unable to update task. Please try again.'
+          );
+
+        }
+
+      });
+  }  
+
+  openDeleteConfirmation(task: TaskResponse): void {
+
+    if (!this.canManageTasks()) {
+      return;
+    }
+
+    this.deleteError.set(null);
+
+    this.taskToDelete.set(task);
+  }
+
+  closeDeleteConfirmation(): void {
+
+    if (this.deleting()) {
+      return;
+    }
+
+    this.taskToDelete.set(null);
+
+    this.deleteError.set(null);
+  }
+
+  confirmDelete(): void {
+
+    const task = this.taskToDelete();
+
+    if (
+      !this.isAssigner ||
+      !task ||
+      this.mutationInProgress() ||
+      this.loading()
+    ) {
+      return;
+    }
+
+    this.deleting.set(true);
+
+    this.deleteError.set(null);
+
+    this.taskService.deleteTask(task.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.deleting.set(false))
+      )
+      .subscribe({
+
+        next: () => {
+
+          this.taskToDelete.set(null);
+
+          this.loadTasks();
+
+        },
+
+        error: () => {
+
+          this.deleteError.set(
+            'Unable to delete task. Please try again.'
+          );
+
+        }
+
+      });
   }
 }

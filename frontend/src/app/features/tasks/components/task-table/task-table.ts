@@ -14,7 +14,6 @@ import { TaskPriority } from '../../models/task-priority';
 export class TaskTable {
 
   readonly tasks = input.required<TaskResponse[]>();
-
   readonly viewTask = output<number>();
 
   readonly statusLabels: Record<TaskStatus, string> = {
@@ -29,5 +28,12 @@ export class TaskTable {
     MEDIUM: 'Medium',
     HIGH: 'High'
   };
+
+  readonly isAssigner = input(false);
+  readonly actionsDisabled = input(false);
+  readonly editTask = output<TaskResponse>();
+  readonly deleteTask = output<TaskResponse>();
+  readonly deleteDisabled = input(false);
+  readonly viewDisabled = input(false);
 
 }

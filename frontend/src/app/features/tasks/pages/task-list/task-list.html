@@ -2,7 +2,41 @@
 
 <main class="task-list-container">
 
-  <h1>Tasks</h1>
+    <div class="page-header">
+
+        <h1>Tasks</h1>
+
+        @if (isAssigner) {
+
+            <button
+            type="button"
+            class="create-button"
+            [disabled]="!canCreateOrEdit()"
+            (click)="openCreateForm()">
+
+            + Create Task
+
+            </button>
+
+        }
+
+    </div>
+
+    @if (
+        isAssigner &&
+        !assigneesLoading() &&
+        !assigneesError() &&
+        assignees().length === 0
+        ) {
+
+        <p class="assignee-notice" role="status">
+
+            No eligible assignees are available.
+            Task creation is currently unavailable.
+
+        </p>
+
+    }
 
   @if (isAssigner) {
 
@@ -10,7 +44,7 @@
         [assignees]="assignees()"
         [selectedStatus]="selectedStatus()"
         [selectedAssignee]="selectedAssignee()"
-        [disabled]="loading()"
+        [disabled]="actionsBlocked()"
         [assigneesLoading]="assigneesLoading()"
         (statusChanged)="onStatusChanged($event)"
         (assigneeChanged)="onAssigneeChanged($event)"
@@ -102,7 +136,13 @@
 
     <app-task-table
         [tasks]="tasks()"
-        (viewTask)="openTaskDetails($event)">
+        [isAssigner]="isAssigner"
+        [actionsDisabled]="!canCreateOrEdit()"
+        [deleteDisabled]="!canManageTasks()"
+        [viewDisabled]="actionsBlocked()"
+        (viewTask)="openTaskDetails($event)"
+        (editTask)="openEditForm($event)"
+        (deleteTask)="openDeleteConfirmation($event)">
     </app-task-table>
 
     }
@@ -123,5 +163,37 @@
     </app-task-details>
 
   }
+
+    @if (isAssigner && formOpen()) {
+
+    <app-task-form
+        [task]="editingTask()"
+        [assignees]="assignees()"
+        [saving]="saving()"
+        [serverError]="formError()"
+        (submitted)="submitTaskForm($event)"
+        (closed)="closeTaskForm()">
+    </app-task-form>
+
+    }
+
+    @if (isAssigner && taskToDelete(); as task) {
+
+    <app-confirm-dialog
+        title="Delete Task"
+        [message]="
+        'Are you sure you want to delete &quot;' +
+        task.title +
+        '&quot;? This action cannot be undone.'
+        "
+        confirmLabel="Delete Task"
+        processingLabel="Deleting..."
+        [processing]="deleting()"
+        [error]="deleteError()"
+        (confirmed)="confirmDelete()"
+        (closed)="closeDeleteConfirmation()">
+    </app-confirm-dialog>
+
+    }
 
 </main>
