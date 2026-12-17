@@ -25,6 +25,13 @@ import { TaskForm } from '../../components/task-form/task-form';
 import { CreateTaskRequest } from '../../models/create-task-request';
 import { UpdateTaskRequest } from '../../models/update-task-request';
 import { ConfirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  UpdateTaskStatusRequest
+} from '../../models/update-task-status-request';
+
+import {
+  TASK_STATUS_TRANSITIONS
+} from '../../models/task-status-transitions';
 
 @Component({
   selector: 'app-task-list',
@@ -58,8 +65,14 @@ export class TaskList implements OnInit {
   readonly taskToDelete = signal<TaskResponse | null>(null);
   readonly deleting = signal(false);
   readonly deleteError = signal<string | null>(null);
+  readonly updatingStatus = signal(false);
+  readonly statusError = signal<string | null>(null);
+  readonly isAssignee = this.authService.isAssignee();
+
   readonly mutationInProgress = computed(() =>
-    this.saving() || this.deleting()
+    this.saving() ||
+    this.deleting() ||
+    this.updatingStatus()
   );
 
   readonly dialogOpen = computed(() =>
@@ -89,6 +102,11 @@ export class TaskList implements OnInit {
   readonly canCreateOrEdit = computed(() =>
     this.canManageTasks() &&
     !this.assigneesUnavailable()
+  );
+
+  readonly canUpdateStatus = computed(() =>
+    (this.isAssigner || this.isAssignee) &&
+    this.selectedTask() !== null
   );
 
   ngOnInit(): void {
@@ -174,6 +192,7 @@ export class TaskList implements OnInit {
 
     this.selectedTask.set(null);
     this.detailsError.set(null);
+    this.statusError.set(null);
     this.detailsLoading.set(true);
 
     this.taskService.getTaskById(id)
@@ -197,7 +216,14 @@ export class TaskList implements OnInit {
   }
 
   closeTaskDetails(): void {
+
+    if (this.updatingStatus()) {
+      return;
+    }
+
     this.selectedTask.set(null);
+    this.statusError.set(null);
+
   }
 
   onStatusChanged(status: TaskStatus | ''): void {
@@ -436,6 +462,53 @@ export class TaskList implements OnInit {
 
           this.deleteError.set(
             'Unable to delete task. Please try again.'
+          );
+
+        }
+
+      });
+  }
+
+  updateTaskStatus(nextStatus: TaskStatus): void {
+
+    const task = this.selectedTask();
+
+    if (
+      !this.canUpdateStatus() ||
+      !task ||
+      this.mutationInProgress() ||
+      this.loading() ||
+      !TASK_STATUS_TRANSITIONS[task.status].includes(nextStatus)
+    ) {
+      return;
+    }
+
+    const request: UpdateTaskStatusRequest = {
+      status: nextStatus
+    };
+
+    this.updatingStatus.set(true);
+    this.statusError.set(null);
+
+    this.taskService.updateTaskStatus(task.id, request)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.updatingStatus.set(false))
+      )
+      .subscribe({
+
+        next: updatedTask => {
+
+          this.selectedTask.set(updatedTask);
+
+          this.loadTasks();
+
+        },
+
+        error: () => {
+
+          this.statusError.set(
+            'Unable to update task status. Please try again.'
           );
 
         }

@@ -144,4 +144,122 @@ describe('TaskDetails', () => {
     expect(closeMock).toHaveBeenCalledTimes(1);
   });
 
+
+  function enableStatusActions(): void {
+    fixture.componentRef.setInput('canUpdateStatus', true);
+    fixture.detectChanges();
+  }
+
+  function actionLabels(): string[] {
+    const buttons: NodeListOf<HTMLButtonElement> =
+      fixture.nativeElement.querySelectorAll('.status-action-button');
+    return Array.from(buttons, button => button.textContent?.trim() ?? '');
+  }
+
+  it('should hide status actions when updates are not permitted', () => {
+    expect(fixture.nativeElement.querySelector('.status-update-section')).toBeNull();
+    const listener = vi.fn();
+    component.statusChanged.subscribe(listener);
+    component.changeStatus('IN_PROGRESS');
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('should offer only IN_PROGRESS for a TODO task', () => {
+    enableStatusActions();
+    expect(component.availableStatuses()).toEqual(['IN_PROGRESS']);
+    expect(actionLabels()).toEqual(['IN PROGRESS']);
+  });
+
+  it('should offer BLOCKED and DONE for an IN_PROGRESS task', () => {
+    fixture.componentRef.setInput('task', { ...mockTask, status: 'IN_PROGRESS' });
+    enableStatusActions();
+    expect(actionLabels()).toEqual(['BLOCKED', 'DONE']);
+  });
+
+  it('should offer only IN_PROGRESS for a BLOCKED task', () => {
+    fixture.componentRef.setInput('task', { ...mockTask, status: 'BLOCKED' });
+    enableStatusActions();
+    expect(actionLabels()).toEqual(['IN PROGRESS']);
+  });
+
+  it('should display a completion notice and no actions for DONE', () => {
+    fixture.componentRef.setInput('task', { ...mockTask, status: 'DONE' });
+    enableStatusActions();
+    expect(actionLabels()).toEqual([]);
+    expect(fixture.nativeElement.textContent)
+      .toMatch(/No further status\s+transitions are available\./);
+  });
+
+  it('should emit the allowed next status when an action is clicked', () => {
+    enableStatusActions();
+    const listener = vi.fn();
+    component.statusChanged.subscribe(listener);
+    fixture.nativeElement.querySelector('.status-action-button').click();
+    expect(listener).toHaveBeenCalledExactlyOnceWith('IN_PROGRESS');
+  });
+
+  it('should reject invalid and same-status transitions', () => {
+    enableStatusActions();
+    const listener = vi.fn();
+    component.statusChanged.subscribe(listener);
+    component.changeStatus('DONE');
+    component.changeStatus('BLOCKED');
+    component.changeStatus('TODO');
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('should prevent another update, closing and native cancellation while updating', () => {
+    enableStatusActions();
+    fixture.componentRef.setInput('updatingStatus', true);
+    fixture.detectChanges();
+
+    const listener = vi.fn();
+    component.statusChanged.subscribe(listener);
+    const button: HTMLButtonElement =
+      fixture.nativeElement.querySelector('.status-action-button');
+    expect(button.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.close-icon').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.close-button').disabled).toBe(true);
+    button.click();
+    component.changeStatus('IN_PROGRESS');
+    component.close();
+    const event = new Event('cancel', { cancelable: true });
+    component.onCancel(event);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(closeMock).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Updating task status...');
+  });
+
+  it('should disable status actions during list refresh without blocking closing', () => {
+    enableStatusActions();
+    fixture.componentRef.setInput('statusActionsDisabled', true);
+    fixture.detectChanges();
+    const listener = vi.fn();
+    component.statusChanged.subscribe(listener);
+    const button: HTMLButtonElement =
+      fixture.nativeElement.querySelector('.status-action-button');
+    expect(button.disabled).toBe(true);
+    button.click();
+    component.changeStatus('IN_PROGRESS');
+    expect(listener).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.close-button').disabled).toBe(false);
+    component.close();
+    expect(closeMock).toHaveBeenCalledTimes(1);
+    const event = new Event('cancel', { cancelable: true });
+    component.onCancel(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('should display a status update error', () => {
+    enableStatusActions();
+    fixture.componentRef.setInput('statusError', 'Unable to update task status. Please try again.');
+    fixture.detectChanges();
+    const alert = fixture.nativeElement.querySelector('.status-error');
+    expect(alert).not.toBeNull();
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Unable to update task status.');
+  });
+
 });

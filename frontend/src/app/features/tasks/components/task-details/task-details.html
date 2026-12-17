@@ -2,7 +2,8 @@
   #detailsDialog
   class="details-dialog"
   aria-labelledby="task-details-heading"
-  (close)="onClosed()">
+  (close)="onClosed()"
+  (cancel)="onCancel($event)">
 
   <div class="dialog-header">
 
@@ -14,6 +15,7 @@
       type="button"
       class="close-icon"
       aria-label="Close task details"
+      [disabled]="updatingStatus()"
       (click)="close()">
 
       &times;
@@ -87,6 +89,61 @@
 
     </section>
 
+    @if (canUpdateStatus()) {
+
+    <section class="status-update-section">
+
+        <h4>Update Status</h4>
+
+        @if (availableStatuses().length > 0) {
+
+        <div class="status-actions">
+
+            @for (status of availableStatuses(); track status) {
+
+            <button
+                type="button"
+                class="status-action-button"
+                [disabled]="updatingStatus() || statusActionsDisabled()"
+                (click)="changeStatus(status)">
+
+                {{ status.replace('_', ' ') }}
+
+            </button>
+
+            }
+
+        </div>
+
+        } @else {
+
+        <p class="status-notice">
+            This task is completed. No further status
+            transitions are available.
+        </p>
+
+        }
+
+        @if (updatingStatus()) {
+
+        <p class="status-notice" role="status">
+            Updating task status...
+        </p>
+
+        }
+
+        @if (statusError()) {
+
+        <p class="status-error" role="alert">
+            {{ statusError() }}
+        </p>
+
+        }
+
+    </section>
+
+    }
+
   </div>
 
   <div class="dialog-footer">
@@ -94,6 +151,7 @@
     <button
       type="button"
       class="close-button"
+      [disabled]="updatingStatus()"
       (click)="close()">
 
       Close

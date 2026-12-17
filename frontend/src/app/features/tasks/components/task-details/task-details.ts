@@ -4,12 +4,18 @@ import {
   ElementRef,
   input,
   output,
-  viewChild
+  viewChild,
+  computed
 } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
 
 import { TaskResponse } from '../../models/task-response';
+import { TaskStatus } from '../../models/task-status';
+
+import {
+  TASK_STATUS_TRANSITIONS
+} from '../../models/task-status-transitions';
 
 @Component({
   selector: 'app-task-details',
@@ -20,8 +26,16 @@ import { TaskResponse } from '../../models/task-response';
 export class TaskDetails implements AfterViewInit {
 
   readonly task = input.required<TaskResponse>();
-
+  readonly canUpdateStatus = input(false);
+  readonly updatingStatus = input(false);
+  readonly statusActionsDisabled = input(false);
+  readonly statusError = input<string | null>(null);
+  readonly statusChanged = output<TaskStatus>();
   readonly closed = output<void>();
+
+  readonly availableStatuses = computed(() =>
+    TASK_STATUS_TRANSITIONS[this.task().status]
+  );
 
   private readonly dialog =
     viewChild.required<ElementRef<HTMLDialogElement>>(
@@ -32,8 +46,34 @@ export class TaskDetails implements AfterViewInit {
     this.dialog().nativeElement.showModal();
   }
 
+  changeStatus(nextStatus: TaskStatus): void {
+
+    if (
+      !this.canUpdateStatus() ||
+      this.updatingStatus() ||
+      this.statusActionsDisabled() ||
+      !this.availableStatuses().includes(nextStatus)
+    ) {
+      return;
+    }
+
+    this.statusChanged.emit(nextStatus);
+  }
+
   close(): void {
-    this.dialog().nativeElement.close();
+
+    if (!this.updatingStatus()) {
+      this.dialog().nativeElement.close();
+    }
+
+  }
+
+  onCancel(event: Event): void {
+
+    if (this.updatingStatus()) {
+      event.preventDefault();
+    }
+
   }
 
   onClosed(): void {

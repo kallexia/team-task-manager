@@ -120,3 +120,57 @@
     grid-template-columns: 1fr;
   }
 }
+
+.status-update-section {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.status-update-section h4 {
+  margin: 0 0 12px;
+}
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status-action-button {
+  padding: 8px 14px;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #2563eb;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.status-action-button:hover:not(:disabled) {
+  background-color: #eff6ff;
+}
+
+.status-action-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.status-action-button:disabled,
+.close-button:disabled,
+.close-icon:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.status-notice {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.status-error {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}

@@ -147,22 +147,28 @@
 
     }
 
-  @if (detailsLoading()) {
+    @if (detailsLoading()) {
         <p role="status">Loading task details...</p>
-  }
+    }
 
-  @if (detailsError()) {
+    @if (detailsError()) {
         <p role="alert">{{ detailsError() }}</p>
-   }
+    }
   
-  @if (selectedTask(); as task) {
+
+    @if (selectedTask(); as task) {
 
     <app-task-details
         [task]="task"
+        [canUpdateStatus]="canUpdateStatus()"
+        [updatingStatus]="updatingStatus()"
+        [statusActionsDisabled]="loading() || mutationInProgress()"
+        [statusError]="statusError()"
+        (statusChanged)="updateTaskStatus($event)"
         (closed)="closeTaskDetails()">
     </app-task-details>
 
-  }
+    }
 
     @if (isAssigner && formOpen()) {
 

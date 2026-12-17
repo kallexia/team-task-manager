@@ -18,7 +18,8 @@ describe('TaskList', () => {
     getTaskById: vi.fn(),
     createTask: vi.fn(),
     updateTask: vi.fn(),
-    deleteTask: vi.fn()
+    deleteTask: vi.fn(),
+    updateTaskStatus: vi.fn()
   };
 
   const mockUserService = {
@@ -524,6 +525,174 @@ describe('TaskList', () => {
     component.formOpen.set(false);
     component.editingTask.set(null);
     component.taskToDelete.set(null);
+  });
+
+
+  const updatedStatusTask: TaskResponse = { ...mockTask, status: 'IN_PROGRESS' };
+
+  function selectTask(task: TaskResponse = mockTask): void {
+    taskServiceMock.getTaskById.mockReturnValue(of(task));
+    component.openTaskDetails(task.id);
+    expect(component.selectedTask()).toEqual(task);
+  }
+
+  function mountWithRoles(isAssigner: boolean, isAssignee: boolean): void {
+    fixture.destroy();
+    taskServiceMock.getTasks.mockClear();
+    mockUserService.getAssignees.mockClear();
+    authServiceMock.isAssigner.mockReturnValue(isAssigner);
+    authServiceMock.isAssignee.mockReturnValue(isAssignee);
+    fixture = TestBed.createComponent(TaskList);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  it('should allow an assigner to update status and refresh active filters', () => {
+    component.onStatusChanged('TODO');
+    component.onAssigneeChanged('user-1');
+    selectTask();
+    expect(component.canUpdateStatus()).toBe(true);
+    taskServiceMock.updateTaskStatus.mockReturnValue(of(updatedStatusTask));
+    taskServiceMock.getTasks.mockReturnValue(of([]));
+    const before = taskServiceMock.getTasks.mock.calls.length;
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledExactlyOnceWith(1, { status: 'IN_PROGRESS' });
+    expect(component.selectedTask()).toEqual(updatedStatusTask);
+    expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(before + 1);
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1');
+    expect(component.tasks()).toEqual([]);
+    expect(component.updatingStatus()).toBe(false);
+    expect(component.statusError()).toBeNull();
+  });
+
+  it('should allow an assignee to update an accessible task status', () => {
+    mountWithRoles(false, true);
+    selectTask();
+    expect(component.canUpdateStatus()).toBe(true);
+    taskServiceMock.updateTaskStatus.mockReturnValue(of(updatedStatusTask));
+    taskServiceMock.getTasks.mockReturnValue(of([updatedStatusTask]));
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledExactlyOnceWith(1, { status: 'IN_PROGRESS' });
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith(undefined, undefined);
+    expect(component.tasks()).toEqual([updatedStatusTask]);
+    expect(component.selectedTask()).toEqual(updatedStatusTask);
+    expect(component.updatingStatus()).toBe(false);
+    expect(mockUserService.getAssignees).not.toHaveBeenCalled();
+  });
+
+  it('should block status updates for unsupported roles', () => {
+    mountWithRoles(false, false);
+    component.selectedTask.set(mockTask);
+    expect(component.canUpdateStatus()).toBe(false);
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(taskServiceMock.updateTaskStatus).not.toHaveBeenCalled();
+  });
+
+  it('should reject a status update when no task is selected', () => {
+    expect(component.canUpdateStatus()).toBe(false);
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(taskServiceMock.updateTaskStatus).not.toHaveBeenCalled();
+  });
+
+  it('should reject invalid transitions without calling the API', () => {
+    selectTask();
+    component.updateTaskStatus('DONE');
+    component.updateTaskStatus('BLOCKED');
+    component.updateTaskStatus('TODO');
+    expect(taskServiceMock.updateTaskStatus).not.toHaveBeenCalled();
+    expect(component.selectedTask()).toEqual(mockTask);
+  });
+
+  it('should keep the previous status and dialog open when PATCH fails', () => {
+    selectTask();
+    taskServiceMock.updateTaskStatus.mockReturnValue(throwError(() => new Error('Rejected')));
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(component.selectedTask()).toEqual(mockTask);
+    expect(component.statusError()).toBe('Unable to update task status. Please try again.');
+    expect(component.updatingStatus()).toBe(false);
+    expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(1);
+  });
+
+  it('should clear the previous error and allow a successful retry', () => {
+    selectTask();
+    taskServiceMock.updateTaskStatus.mockReturnValueOnce(throwError(() => new Error('Rejected')));
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(component.statusError()).not.toBeNull();
+    taskServiceMock.updateTaskStatus.mockReturnValueOnce(of(updatedStatusTask));
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledTimes(2);
+    expect(component.statusError()).toBeNull();
+    expect(component.selectedTask()).toEqual(updatedStatusTask);
+    expect(component.updatingStatus()).toBe(false);
+  });
+
+  it('should prevent duplicate PATCH requests and closing while updating', () => {
+    selectTask();
+    const response$ = new Subject<TaskResponse>();
+    taskServiceMock.updateTaskStatus.mockReturnValue(response$);
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(component.updatingStatus()).toBe(true);
+    expect(component.mutationInProgress()).toBe(true);
+    component.updateTaskStatus('IN_PROGRESS');
+    component.closeTaskDetails();
+    expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledTimes(1);
+    expect(component.selectedTask()).toEqual(mockTask);
+    response$.next(updatedStatusTask);
+    response$.complete();
+    expect(component.selectedTask()).toEqual(updatedStatusTask);
+    expect(component.updatingStatus()).toBe(false);
+    component.closeTaskDetails();
+    expect(component.selectedTask()).toBeNull();
+  });
+
+  it('should prevent a new status update while the list refresh is pending', () => {
+    selectTask();
+    const refresh$ = new Subject<TaskResponse[]>();
+    taskServiceMock.updateTaskStatus.mockReturnValue(of(updatedStatusTask));
+    taskServiceMock.getTasks.mockReturnValue(refresh$);
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(component.updatingStatus()).toBe(false);
+    expect(component.loading()).toBe(true);
+    component.updateTaskStatus('DONE');
+    expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledTimes(1);
+    refresh$.next([updatedStatusTask]);
+    refresh$.complete();
+    expect(component.loading()).toBe(false);
+    expect(component.tasks()).toEqual([updatedStatusTask]);
+  });
+
+  it('should block a status update while another mutation is pending', () => {
+    selectTask();
+    component.saving.set(true);
+    component.updateTaskStatus('IN_PROGRESS');
+    component.saving.set(false);
+    component.deleting.set(true);
+    component.updateTaskStatus('IN_PROGRESS');
+    component.deleting.set(false);
+    expect(taskServiceMock.updateTaskStatus).not.toHaveBeenCalled();
+  });
+
+  it('should clear status errors when closing or opening task details', () => {
+    selectTask();
+    component.statusError.set('Previous error');
+    component.closeTaskDetails();
+    expect(component.selectedTask()).toBeNull();
+    expect(component.statusError()).toBeNull();
+    component.statusError.set('Stale error');
+    selectTask({ ...mockTask, id: 2 });
+    expect(component.statusError()).toBeNull();
+  });
+
+  it('should retain updated details if refreshing the task list fails', () => {
+    selectTask();
+    taskServiceMock.updateTaskStatus.mockReturnValue(of(updatedStatusTask));
+    taskServiceMock.getTasks.mockReturnValue(throwError(() => new Error('Refresh failed')));
+    component.updateTaskStatus('IN_PROGRESS');
+    expect(component.selectedTask()).toEqual(updatedStatusTask);
+    expect(component.statusError()).toBeNull();
+    expect(component.error()).toBe('Unable to load tasks. Please try again.');
+    expect(component.loading()).toBe(false);
+    expect(component.updatingStatus()).toBe(false);
   });
 
 });
