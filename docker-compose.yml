@@ -71,6 +71,7 @@ services:
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
 
       CORS_ALLOWED_ORIGIN: http://localhost:4200
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/demo
 
     ports:
       - "127.0.0.1:8080:8080"
