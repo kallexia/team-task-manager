@@ -669,6 +669,38 @@
                       "groups":  [
 
                                  ]
+                  },
+                  {
+                      "id":  "dce4ae57-5de1-42cf-9a9f-ab749d9f94cc",
+                      "username":  "service-account-team-task-manager-backend",
+                      "emailVerified":  false,
+                      "enabled":  true,
+                      "createdTimestamp":  1797421512665,
+                      "totp":  false,
+                      "serviceAccountClientId":  "team-task-manager-backend",
+                      "credentials":  [
+
+                                      ],
+                      "disableableCredentialTypes":  [
+
+                                                     ],
+                      "requiredActions":  [
+
+                                          ],
+                      "realmRoles":  [
+                                         "default-roles-team-task-manager"
+                                     ],
+                      "clientRoles":  {
+                                          "realm-management":  [
+                                                                   "query-users",
+                                                                   "view-users",
+                                                                   "view-realm"
+                                                               ]
+                                      },
+                      "notBefore":  0,
+                      "groups":  [
+
+                                 ]
                   }
               ],
     "scopeMappings":  [
@@ -1112,6 +1144,67 @@
                                                                }
                                                 }
                                             ]
+                    },
+                    {
+                        "id":  "85b03eea-8769-4b23-bd7c-dc392889d400",
+                        "clientId":  "team-task-manager-backend",
+                        "name":  "Team Task Manager Backend",
+                        "description":  "Confidential backend client for user identity resolution and eligible assignee lookup via the Keycloak Admin REST API using the OAuth 2.0 Client Credentials flow.",
+                        "rootUrl":  "",
+                        "adminUrl":  "",
+                        "baseUrl":  "",
+                        "surrogateAuthRequired":  false,
+                        "enabled":  true,
+                        "alwaysDisplayInConsole":  false,
+                        "clientAuthenticatorType":  "client-secret",
+                        "redirectUris":  [
+                                             "/*"
+                                         ],
+                        "webOrigins":  [
+                                           "/*"
+                                       ],
+                        "notBefore":  0,
+                        "bearerOnly":  false,
+                        "consentRequired":  false,
+                        "standardFlowEnabled":  false,
+                        "implicitFlowEnabled":  false,
+                        "directAccessGrantsEnabled":  false,
+                        "serviceAccountsEnabled":  true,
+                        "publicClient":  false,
+                        "frontchannelLogout":  true,
+                        "protocol":  "openid-connect",
+                        "attributes":  {
+                                           "realm_client":  "false",
+                                           "oidc.ciba.grant.enabled":  "false",
+                                           "client.secret.creation.time":  "1797421512",
+                                           "backchannel.logout.session.required":  "true",
+                                           "standard.token.exchange.enabled":  "false",
+                                           "oauth2.device.authorization.grant.enabled":  "false",
+                                           "backchannel.logout.revoke.offline.tokens":  "false",
+                                           "dpop.bound.access.tokens":  "false"
+                                       },
+                        "authenticationFlowBindingOverrides":  {
+
+                                                               },
+                        "fullScopeAllowed":  true,
+                        "nodeReRegistrationTimeout":  -1,
+                        "defaultClientScopes":  [
+                                                    "web-origins",
+                                                    "service_account",
+                                                    "acr",
+                                                    "profile",
+                                                    "roles",
+                                                    "basic",
+                                                    "email"
+                                                ],
+                        "optionalClientScopes":  [
+                                                     "address",
+                                                     "phone",
+                                                     "offline_access",
+                                                     "organization",
+                                                     "microprofile-jwt"
+                                                 ],
+                        "secret":  "${KEYCLOAK_CLIENT_SECRET}"
                     }
                 ],
     "clientScopes":  [
