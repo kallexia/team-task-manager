@@ -56,3 +56,13 @@
   outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
+
+.logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.logout-error {
+  font-size: 0.875rem;
+  color: #b91c1c;
+}

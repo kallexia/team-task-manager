@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 
@@ -11,6 +11,10 @@ import { AuthService } from '../../../core/auth/auth.service';
 export class Header {
 
   private readonly authService = inject(AuthService);
+
+  readonly loggingOut = signal(false);
+
+  readonly logoutError = signal<string | null>(null);
 
   get displayName(): string {
     return this.authService.getDisplayName();
@@ -29,6 +33,29 @@ export class Header {
   }
 
   async logout(): Promise<void> {
-    await this.authService.logout();
+
+    if (this.loggingOut()) {
+      return;
+    }
+
+    this.loggingOut.set(true);
+    this.logoutError.set(null);
+
+    try {
+
+      await this.authService.logout();
+
+    } catch {
+
+      this.logoutError.set(
+        'Unable to log out. Please try again.'
+      );
+
+    } finally {
+
+      this.loggingOut.set(false);
+
+    }
+
   }
 }

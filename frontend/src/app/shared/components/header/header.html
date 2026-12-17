@@ -13,11 +13,22 @@
     </div>
 
     <button
-      type="button"
-      class="logout-button"
-      (click)="logout()">
-      Logout
+    type="button"
+    class="logout-button"
+    [disabled]="loggingOut()"
+    (click)="logout()">
+
+    {{ loggingOut() ? 'Logging out...' : 'Logout' }}
+
     </button>
+
+    @if (logoutError()) {
+
+    <p class="logout-error" role="alert">
+        {{ logoutError() }}
+    </p>
+
+    }
 
   </div>
 
