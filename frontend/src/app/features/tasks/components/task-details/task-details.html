@@ -1,0 +1,105 @@
+<dialog
+  #detailsDialog
+  class="details-dialog"
+  aria-labelledby="task-details-heading"
+  (close)="onClosed()">
+
+  <div class="dialog-header">
+
+    <h2 id="task-details-heading">
+      Task Details
+    </h2>
+
+    <button
+      type="button"
+      class="close-icon"
+      aria-label="Close task details"
+      (click)="close()">
+
+      &times;
+
+    </button>
+
+  </div>
+
+  <div class="dialog-content">
+
+    <h3 class="task-heading">
+      {{ task().title }}
+    </h3>
+
+    <p class="task-id">
+      Task #{{ task().id }}
+    </p>
+
+    <dl class="details-grid">
+
+      <div>
+        <dt>Status</dt>
+        <dd>{{ task().status.replace('_', ' ') }}</dd>
+      </div>
+
+      <div>
+        <dt>Priority</dt>
+        <dd>{{ task().priority }}</dd>
+      </div>
+
+      <div>
+        <dt>Assignee</dt>
+        <dd>{{ task().assigneeDisplayName }}</dd>
+      </div>
+
+      <div>
+        <dt>Created by</dt>
+        <dd>{{ task().createdByDisplayName }}</dd>
+      </div>
+
+      <div>
+        <dt>Deadline</dt>
+
+        <dd [class.overdue]="task().overdue">
+
+          {{ task().deadline | date:'dd MMM yyyy' }}
+
+          @if (task().overdue) {
+            <span> — Overdue</span>
+          }
+
+        </dd>
+      </div>
+
+      <div>
+        <dt>Created at</dt>
+        <dd>
+          {{ task().createdAt | date:'dd MMM yyyy, HH:mm' }}
+        </dd>
+      </div>
+
+    </dl>
+
+    <section class="description-section">
+
+      <h4>Description</h4>
+
+      <p class="description">
+        {{ task().description?.trim() || 'No description provided.' }}
+      </p>
+
+    </section>
+
+  </div>
+
+  <div class="dialog-footer">
+
+    <button
+      type="button"
+      class="close-button"
+      (click)="close()">
+
+      Close
+
+    </button>
+
+  </div>
+
+</dialog>
