@@ -32,6 +32,9 @@ import {
 import {
   TASK_STATUS_TRANSITIONS
 } from '../../models/task-status-transitions';
+import {
+  getApiErrorMessage
+} from '../../../../core/errors/api-error-handler';
 
 @Component({
   selector: 'app-task-list',
@@ -146,9 +149,12 @@ export class TaskList implements OnInit {
           this.tasks.set(tasks);
         },
 
-        error: () => {
+        error: error => {
           this.error.set(
-            'Unable to load tasks. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to load tasks. Please try again.'
+            )
           );
         }
 
@@ -175,9 +181,12 @@ export class TaskList implements OnInit {
           this.assignees.set(assignees);
         },
 
-        error: () => {
+        error: error => {
           this.assigneesError.set(
-            'Unable to load assignees. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to load assignees. Please try again.'
+            )
           );
         }
 
@@ -206,9 +215,12 @@ export class TaskList implements OnInit {
           this.selectedTask.set(task);
         },
 
-        error: () => {
+        error: error => {
           this.detailsError.set(
-            'Unable to load task details. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to load task details. Please try again.'
+            )
           );
         }
 
@@ -318,12 +330,13 @@ export class TaskList implements OnInit {
 
         },
 
-        error: () => {
-
+        error: error => {
           this.formError.set(
-            'Unable to create task. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to create task. Please try again.'
+            )
           );
-
         }
 
       });
@@ -393,12 +406,13 @@ export class TaskList implements OnInit {
 
         },
 
-        error: () => {
-
+        error: error => {
           this.formError.set(
-            'Unable to update task. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to update task. Please try again.'
+            )
           );
-
         }
 
       });
@@ -458,12 +472,13 @@ export class TaskList implements OnInit {
 
         },
 
-        error: () => {
-
+        error: error => {
           this.deleteError.set(
-            'Unable to delete task. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to delete task. Please try again.'
+            )
           );
-
         }
 
       });
@@ -505,12 +520,13 @@ export class TaskList implements OnInit {
 
         },
 
-        error: () => {
-
+        error: error => {
           this.statusError.set(
-            'Unable to update task status. Please try again.'
+            getApiErrorMessage(
+              error,
+              'Unable to update task status. Please try again.'
+            )
           );
-
         }
 
       });

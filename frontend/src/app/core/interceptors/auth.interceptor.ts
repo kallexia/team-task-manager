@@ -4,6 +4,9 @@ import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { API_CONFIG } from '../config/api.config';
+import {
+  AuthenticationTokenError
+} from '../errors/api-error-handler';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
@@ -25,11 +28,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return from(authService.getAccessToken()).pipe(
 
-    catchError(() => {
-      return throwError(() =>
-        new Error('Authentication token is unavailable.')
-      );
-    }),
+    catchError(() =>
+    throwError(() => new AuthenticationTokenError())
+    ),
 
     switchMap(token => {
       const authenticatedRequest = req.clone({
