@@ -1,0 +1,58 @@
+<dialog
+  #confirmDialog
+  class="confirm-dialog"
+  aria-labelledby="confirm-heading"
+  aria-describedby="confirm-message"
+  (cancel)="onCancel($event)"
+  (close)="onClosed()">
+
+  <div class="dialog-header">
+
+    <h2 id="confirm-heading">
+      {{ title() }}
+    </h2>
+
+  </div>
+
+  <div class="dialog-content">
+
+    <p id="confirm-message">
+      {{ message() }}
+    </p>
+
+    @if (error()) {
+
+      <p class="error-message" role="alert">
+        {{ error() }}
+      </p>
+
+    }
+
+  </div>
+
+  <div class="dialog-footer">
+
+    <button
+      type="button"
+      class="cancel-button"
+      autofocus
+      [disabled]="processing()"
+      (click)="close()">
+
+      Cancel
+
+    </button>
+
+    <button
+      type="button"
+      class="confirm-button"
+      [disabled]="processing()"
+      (click)="confirm()">
+
+      {{ processing() ? processingLabel() : confirmLabel() }}
+
+    </button>
+
+  </div>
+
+</dialog>
