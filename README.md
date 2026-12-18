@@ -3,23 +3,21 @@
 
 ## Project Overview
 
-Team Task Manager is an internal web application designed
-for Northwind Studio to simplify task assignment,
-progress tracking and team collaboration.
+Team Task Manager is an internal task management application
+developed for the Northwind Studio technical assessment.
 
-The application aims to provide a centralized environment
-for managing tasks, monitoring deadlines and controlling
-access based on user roles.
+It allows team leaders to create, assign and monitor tasks,
+while team members can manage the progress of their assigned
+work and communicate through task comments.
 
-This project was developed as part of a technical assessment,
-delivering a full-stack task management application with
-role-based access control, automated testing and containerized
-deployment.
+The application consists of an Angular frontend, a Spring Boot
+REST API, a PostgreSQL database and Keycloak for authentication
+and authorization.
 
 
-## 
+## Implemented Features
 
-### Implemented Backend Features
+### Backend
 
 - REST API for task management
 - Task creation, editing, deletion and reassignment
@@ -35,8 +33,14 @@ deployment.
 - Eligible assignee lookup and assignment validation
 - Batch user identity and display name resolution
 - Automated unit and integration tests
+- Server-side task search by title and description
+- Task comments with authenticated author identification
+- Task status change history
+- Automatic recording of successful status transitions
+- Ownership-based authorization for comments and status history
+- OpenAPI and Swagger UI documentation
 
-### Implemented Frontend Features
+### Frontend 
 
 - Keycloak authentication and logout
 - Role-based user interface
@@ -51,8 +55,13 @@ deployment.
 - Loading, empty and error states
 - Centralized API error handling
 - Automated component and business logic tests
+- Server-side task search with loading and error feedback
+- Task comments and team collaboration
+- Task status history within the task details dialog
+- Automatic history refresh following successful status changes
+- Chronological display of status changes with author and timestamp
 
-### Deployment Features
+### Deployment
 
 - Multi-stage Docker builds for backend and frontend
 - Nginx-based Angular application hosting
@@ -62,6 +71,7 @@ deployment.
 - Automatic Flyway database migrations
 - Persistent PostgreSQL storage
 - Automatic demo data initialization
+- Automatic initialization of a dedicated PostgreSQL test database
 
 
 ## Technology Stack
@@ -85,6 +95,7 @@ deployment.
 | Frontend Testing | Vitest, Angular TestBed |
 | Web Server | Nginx |
 | Frontend Authentication | keycloak-js |
+| API Documentation | Springdoc OpenAPI, Swagger UI |
 
 
 ## Project Structure
@@ -97,7 +108,8 @@ team-task-manager/
 │   └── team-task-manager-realm.json
 ├── postgres/
 │   └── init/
-│       └── 01-create-keycloak-db.sql
+│       ├── 01-create-keycloak-db.sql
+│       └── 02-create-test-db.sql
 ├── docker-compose.yml
 ├── .gitignore
 └── README.md
@@ -144,6 +156,16 @@ Once the services are ready, open the application:
 
 http://localhost:4200
 
+The Docker Compose configuration provides shared, local-only
+demo client-secret defaults for the backend and Keycloak.
+
+A fresh installation does not require manual Keycloak client
+configuration or manual database creation.
+
+Existing PostgreSQL volumes preserve previously imported
+Keycloak configuration. Changing environment variables does
+not automatically update an existing realm or client configuration.
+
 ### Available Services
 
 | Service | Address |
@@ -152,6 +174,8 @@ http://localhost:4200
 | Spring Boot Backend | http://localhost:8080 |
 | Keycloak Admin Console | http://localhost:8081/admin/ |
 | PostgreSQL | localhost:5433 |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI Specification | http://localhost:8080/v3/api-docs |
 
 ### Stop the Application
 
@@ -348,10 +372,21 @@ Authorization is enforced at two levels:
 
 Assignees can retrieve and change the status of their own tasks only.
 Ownership is enforced through repository queries scoped to the JWT subject.
+
 Cross-user access returns `404 Not Found` to avoid revealing task existence.
-Assignees cannot supply task-list filters. Assigners can access all tasks
-and use the available filters. If both roles are present, assigner
-permissions take precedence.
+
+Assignees cannot filter tasks by status or assignee, but
+they can search within their own assigned tasks.
+
+Assigners can access all tasks and combine filtering with text search.
+If both roles are present, assigner permissions take precedence.
+
+Task comments and status history follow the same ownership rules.
+Both roles can add comments to accessible tasks, with the author
+identified through the authenticated JWT.
+
+Status history is generated automatically by the backend
+and is read-only through the public API.
 
 ### Identity and Assignee Management
 
@@ -445,38 +480,42 @@ task ownership and restricted endpoint access.
 | DELETE | `/api/tasks/{id}` | Delete a task | Allowed | Forbidden |
 | PATCH | `/api/tasks/{id}/status` | Update task status | Allowed | Own task only |
 | GET | `/api/users/assignees` | Retrieve eligible assignees | Allowed | Forbidden |
+| GET | `/api/tasks/{id}/comments` | Retrieve task comments | Allowed | Own task only |
+| POST | `/api/tasks/{id}/comments` | Add a task comment | Allowed | Own task only |
+| GET | `/api/tasks/{id}/status-history` | Retrieve task status history | Allowed | Own task only |
 
 All allowed operations remain subject to business rules and request validation.
 
-### Filtering and Sorting
+### Filtering, Searching and Sorting
+The task list endpoint supports the following optional
+query parameters:
 
-For assigners, the task list endpoint supports optional query parameters:
+| Parameter | Description | Allowed Roles |
+|---|---|---|
+| `status` | Filter tasks by status | Assigner |
+| `assigneeId` | Filter tasks by assignee | Assigner |
+| `search` | Search tasks by title or description | Assigner, Assignee |
 
-| Parameter | Description |
-|---|---|
-| `status` | Filter tasks by status |
-| `assigneeId` | Filter tasks by assignee |
+Assigners can combine status filtering, assignee filtering
+and text search.
 
-Both filters can be combined. Assignees receive only their own tasks and
-are forbidden from supplying either filter.
+Assignees can search only within their own assigned tasks
+and are forbidden from supplying status or assignee filters.
+
 
 Example:
 
 ```http
-GET /api/tasks?status=TODO&assigneeId=user-001
+GET /api/tasks?status=TODO&search=website
 ```
 
-Filtering is performed at the database level.
+Filtering and searching are performed at the database level.
 Tasks are sorted by creation date in descending order.
 
 All task endpoints require a valid OAuth 2.0 bearer access token.
 
-Task responses include assignee and creator IDs together with their
-resolved display names. The eligible assignees endpoint returns user ID,
-username and display name.
-
-
 ## Task Lifecycle & Business Rules
+
 
 New tasks are initialized with the `TODO` status.
 
@@ -513,6 +552,81 @@ stateDiagram-v2
 - Identity enrichment introduces a runtime dependency on Keycloak. A provider
   outage can affect task reads as well as writes. Database transactions do
   not provide atomic consistency across Keycloak and PostgreSQL.
+
+
+## Additional Features
+
+### Server-side Task Search
+
+Users can search tasks by title or description.
+
+Search is performed by the backend at the database level
+rather than by filtering previously retrieved frontend data.
+
+Search respects application roles and task ownership rules.
+Assignees can never retrieve tasks belonging to other users
+through the search functionality.
+
+### Task Comments
+
+Both assigners and assignees can add comments to tasks
+they are authorized to access.
+
+Each comment includes:
+
+- Comment content
+- Author identity
+- Author display name
+- Creation timestamp
+
+The comment author is determined from the authenticated
+JWT rather than supplied by the frontend.
+
+Comments are persisted in PostgreSQL and displayed
+within the task details dialog in chronological order.
+
+Deleting a task also removes its associated comments.
+
+### Task Status Change History
+
+The application automatically records successful task
+status transitions.
+
+Each history entry contains:
+
+- Task identifier
+- Previous status
+- New status
+- Identity of the authenticated user
+- Change timestamp
+
+The task status update and its history entry are persisted
+within the same database transaction.
+
+Invalid transitions and same-status requests do not
+generate history entries.
+
+Status history is displayed within the task details
+dialog in reverse chronological order.
+
+The frontend automatically refreshes the history after
+a successful status update.
+
+History entries are read-only through the public API
+and are deleted when their associated task is deleted.
+
+This feature provides operational traceability rather
+than a permanent or tamper-resistant audit log.
+
+### OpenAPI and Swagger UI
+
+The REST API is documented using Springdoc OpenAPI.
+
+Swagger UI provides an interactive interface for exploring
+API endpoints, request parameters, response structures and
+authentication requirements.
+
+Protected API operations still require a valid access token.
 
 ## Validation & Error Handling
 
@@ -577,10 +691,16 @@ OpenID Connect Discovery Endpoint:
 
 http://localhost:8081/realms/team-task-manager/.well-known/openid-configuration
 
-PostgreSQL hosts separate databases for the application
-and Keycloak.
+PostgreSQL hosts three separate databases:
 
-The Keycloak database is automatically initialized when
+| Database | Purpose |
+|---|---|
+| `team_task_manager` | Application data |
+| `keycloak` | Identity provider data |
+| `team_task_manager_test` | Automated integration tests |
+
+The Keycloak and test databases are automatically initialized
+through the SQL scripts located in `postgres/init/` when
 a new PostgreSQL data volume is created.
 
 Wait until Keycloak has completed its startup and verify
@@ -604,20 +724,22 @@ or frontend application.
 | `KEYCLOAK_SERVER_URL` | `http://localhost:8081` |
 | `KEYCLOAK_REALM` | `team-task-manager` |
 | `KEYCLOAK_CLIENT_ID` | `team-task-manager-backend` |
-| `KEYCLOAK_CLIENT_SECRET` | Required for Admin API calls; no default secret |
+| `KEYCLOAK_CLIENT_SECRET` | Must match the Keycloak backend client secret; Docker Compose provides a local demo default |
 | `KEYCLOAK_ISSUER_URI` | `http://localhost:8081/realms/team-task-manager` |
 | `KEYCLOAK_JWK_SET_URI` | `http://localhost:8081/realms/team-task-manager/protocol/openid-connect/certs` |
 | `KEYCLOAK_AUDIENCE` | `team-task-manager-api` |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:4200` |
 
-In PowerShell, set the secret without typing its value into command history:
+
+For local development using the default Docker Compose configuration:
 
 ```powershell
-$credential = Get-Credential -UserName "team-task-manager-backend" -Message "Enter the Keycloak client secret as the password"
-$env:KEYCLOAK_CLIENT_SECRET = $credential.GetNetworkCredential().Password
+$env:KEYCLOAK_CLIENT_SECRET = "ttm-local-demo-client-secret"
 ```
 
-Start the backend from the same terminal.
+If a custom client secret was configured, use the matching value instead.
+
+Start the backend from the same terminal:
 
 ```powershell
 cd backend
@@ -661,22 +783,27 @@ repository integration tests and MVC slice tests.
 | TaskRepositoryTest | Integration | 9 |
 | TaskStatusTest | Unit | 17 |
 | TaskMapperTest | Unit | 8 |
-| TaskServiceTest | Unit | 29 |
+| TaskServiceTest | Unit | 32 |
 | TaskControllerTest | MVC Slice | 16 |
 | KeycloakJwtAuthenticationConverterTest | Unit | 6 |
-| SecurityAuthorizationTest | MVC Security Slice | 15 |
+| SecurityAuthorizationTest | MVC Security Slice | 22 |
 | UserServiceTest | Unit | 12 |
-| Application context smoke test | Integration | 1 |
-|| **Total** | **113** |
+| TaskCommentRepositoryTest | Integration | 5 |
+| TaskCommentServiceTest | Unit | 9 |
+| TaskCommentControllerTest | MVC Slice | 9 |
+| TaskStatusHistoryRepositoryTest | Integration | 3 |
+| TaskStatusHistoryServiceTest | Unit | 7 |
+| TeamTaskManagerApplicationTests | Integration | 1 |
+| **Total** | | **156** |
 
-The full backend regression test suite has been
-successfully executed, with all 113 automated tests
-passing and no failures, errors or skipped tests.
+All 156 backend tests passed, with no failures,
+errors or skipped tests.
+
 
 ### Repository Integration Tests
 
-The repository integration tests use a dedicated PostgreSQL
-database to isolate test data from development data.
+Repository integration tests use a separate PostgreSQL database
+named `team_task_manager_test`.
 
 Start PostgreSQL:
 
@@ -684,30 +811,22 @@ Start PostgreSQL:
 docker compose up -d postgres
 ```
 
-Create the test database (required only once per database volume):
+The test database is created automatically by
+`postgres/init/02-create-test-db.sql` when PostgreSQL is
+initialized with a new data volume.
+
+For existing volumes created before this script was added,
+create the database manually if it does not already exist:
 
 ```bash
-docker compose exec postgres psql -U ttm_user -d team_task_manager -c "CREATE DATABASE team_task_manager_test;"
+docker compose exec postgres psql -U ttm_user -d postgres -c "CREATE DATABASE team_task_manager_test;"
 ```
 
-Flyway automatically applies the database migrations when
-the test application context starts.
+Flyway applies the required migrations when the test
+application context starts.
 
-Run the repository integration tests from the backend directory:
-
-```bash
-./mvnw -Dtest=TaskRepositoryTest test
-```
-
-On Windows PowerShell:
-
-```powershell
-.\mvnw.cmd "-Dtest=TaskRepositoryTest" test
-```
-
-The tests use transactional rollback to prevent test records
-from remaining in the database.
-
+Repository tests use transactional rollback to prevent
+test records from remaining in the database.
 
 ### Running the Full Test Suite
 
@@ -719,13 +838,13 @@ From the backend directory:
 Linux/macOS:
 
 ```bash
-./mvnw clean test -Dspring.profiles.active=test test
+./mvnw clean test -Dspring.profiles.active=test 
 ```
 
 Windows PowerShell:
 
 ```powershell
-.\mvnw.cmd clean test "-Dspring.profiles.active=test" test
+.\mvnw.cmd clean test "-Dspring.profiles.active=test" 
 ```
 
 ### Testing Scope
@@ -737,11 +856,15 @@ Windows PowerShell:
 - REST API contracts
 - Request validation
 - Exception handling
-
 - JWT role conversion and unsupported or missing claims
 - Endpoint-level role enforcement and deny-by-default behavior
 - Task ownership, cross-user access and reassignment
 - Assignee eligibility and identity provider failure handling
+- Server-side search and ownership restrictions
+- Task comment persistence, validation and authorization
+- Status history persistence and chronological ordering
+- Automatic recording of valid status transitions
+- Cascade deletion of comments and status history
 
 `TaskControllerTest` disables security filters to isolate controller
 behavior. `SecurityAuthorizationTest` enables the actual security filter
@@ -763,15 +886,22 @@ Vitest and Angular TestBed.
 |---|---:|
 | App | 2 |
 | Header | 6 |
-| Task List | 45 |
+| Task List | 53 |
 | Task Table | 16 |
-| Task Details | 17 |
+| Task Details | 21 |
 | Task Filters | 6 |
 | Task Form | 12 |
 | Confirm Dialog | 9 |
 | Task Status Transitions | 4 |
 | API Error Handler | 11 |
-| **Total** | **128** |
+| Task Service | 4 |
+| Task Comment Service | 2 |
+| Task Comments | 10 |
+| Task Status History Service | 3 |
+| Task Status History | 8 |
+| **Total** | **167** |
+
+All 167 frontend tests passed across 15 test files.
 
 ### Running Frontend Tests
 
@@ -790,57 +920,40 @@ npm run build
 
 ## Final Verification Results
 
-The final regression testing was completed successfully.
+The backend and frontend regression test suites passed
+successfully.
 
 | Verification | Tests Passed | Result |
 |---|---:|---|
-| Backend Automated Tests | 113/113 | PASS |
-| Frontend Automated Tests | 128/128 | PASS |
-| **Total Automated Tests** | **241/241** | **PASS** |
+| Backend Automated Tests | 156/156 | PASS |
+| Frontend Automated Tests | 167/167 | PASS |
+| **Total Automated Tests** | **323/323** | **PASS** |
 | Manual Security E2E Tests | 7/7 | PASS |
 | Frontend Production Build | - | PASS |
 | Docker Image Builds | - | PASS |
 | Docker Persistence Verification | - | PASS |
 | Demo Data Initialization | - | PASS |
+| Server-side Search Verification | - | PASS |
+| Task Comments Verification | - | PASS |
+| Status Change History Verification | - | PASS |
 
 All automated tests completed without failures.
 
-Manual end-to-end testing additionally covered both
-application roles, task management operations, ownership
-restrictions, filtering, status transitions and overdue
-task indicators.
-
-
-## Development Status
-
-The core application features required by the technical
-assessment have been implemented.
-
-The application includes a complete Angular frontend,
-Spring Boot REST API, PostgreSQL persistence, Keycloak
-authentication and role-based authorization.
-
-The existing Docker environment, automated regression
-tests and manual end-to-end scenarios have been
-successfully verified.
+Manual testing covered both application roles, task management,
+ownership restrictions, filtering, search, comments, status
+transitions, status history and overdue task indicators.
 
 ## Future Improvements
 
-Given additional development time, the following
-improvements could be considered:
-
-- Task comments and collaboration features
-- Task status change history and audit logging
-- Server-side pagination and task search
-- OpenAPI/Swagger documentation
-- CI/CD pipeline for automated builds and tests
-- Browser-based automated end-to-end tests
+- Server-side pagination for larger task datasets
+- CI/CD pipeline for automated builds and testing
+- Browser-based end-to-end testing
 - Automated code coverage reporting
-- Optimized identity lookup and bounded caching
-- Centralized logging and application monitoring
-- Production-grade HTTPS and secrets management
-- Ongoing dependency security updates
+- Improved identity lookup and caching
+- Centralized logging and monitoring
+- HTTPS and production secrets management
+- Dependency maintenance and security updates
 
-The application is intended for technical assessment
-and demonstration purposes. It has not been hardened
-for production deployment.
+The application was developed for technical assessment
+and local demonstration purposes. Additional configuration
+and security hardening would be required for production use.
