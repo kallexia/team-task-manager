@@ -59,6 +59,8 @@ export class TaskList implements OnInit {
   readonly assignees = signal<UserResponse[]>([]);
   readonly selectedStatus = signal<TaskStatus | ''>('');
   readonly selectedAssignee = signal('');
+  readonly searchDraft = signal('');
+  readonly searchTerm = signal('');
   readonly assigneesLoading = signal(false);
   readonly assigneesError = signal<string | null>(null);
   readonly formOpen = signal(false);
@@ -138,7 +140,11 @@ export class TaskList implements OnInit {
       ? this.selectedAssignee() || undefined
       : undefined;
 
-    this.taskService.getTasks(status, assigneeId)
+    this.taskService.getTasks(
+      status,
+      assigneeId,
+      this.searchTerm() || undefined
+    )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
@@ -236,6 +242,34 @@ export class TaskList implements OnInit {
     this.selectedTask.set(null);
     this.statusError.set(null);
 
+  }
+
+  onSearchSubmitted(event: Event): void {
+
+    event.preventDefault();
+
+    if (this.actionsBlocked()) {
+      return;
+    }
+
+    const search = this.searchDraft().trim();
+
+    this.searchDraft.set(search);
+    this.searchTerm.set(search);
+
+    this.loadTasks();
+  }
+
+  clearSearch(): void {
+
+    if (this.actionsBlocked()) {
+      return;
+    }
+
+    this.searchDraft.set('');
+    this.searchTerm.set('');
+
+    this.loadTasks();
   }
 
   onStatusChanged(status: TaskStatus | ''): void {

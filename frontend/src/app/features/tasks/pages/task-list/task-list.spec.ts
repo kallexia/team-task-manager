@@ -123,7 +123,7 @@ describe('TaskList', () => {
     component.onStatusChanged('TODO');
 
     expect(taskServiceMock.getTasks)
-      .toHaveBeenLastCalledWith('TODO', undefined);
+      .toHaveBeenLastCalledWith('TODO', undefined, undefined);
 
   });
 
@@ -132,7 +132,7 @@ describe('TaskList', () => {
     component.onAssigneeChanged('user-1');
 
     expect(taskServiceMock.getTasks)
-      .toHaveBeenLastCalledWith(undefined, 'user-1');
+      .toHaveBeenLastCalledWith(undefined, 'user-1', undefined);
 
   });
 
@@ -143,7 +143,7 @@ describe('TaskList', () => {
     component.onAssigneeChanged('user-1');
 
     expect(taskServiceMock.getTasks)
-      .toHaveBeenLastCalledWith('TODO', 'user-1');
+      .toHaveBeenLastCalledWith('TODO', 'user-1', undefined);
 
   });
 
@@ -160,7 +160,7 @@ describe('TaskList', () => {
     expect(component.selectedAssignee()).toBe('');
 
     expect(taskServiceMock.getTasks)
-      .toHaveBeenLastCalledWith(undefined, undefined);
+      .toHaveBeenLastCalledWith(undefined, undefined, undefined);
 
   });
 
@@ -276,7 +276,7 @@ describe('TaskList', () => {
     expect(component.selectedStatus()).toBe('');
 
     expect(taskServiceMock.getTasks)
-      .toHaveBeenLastCalledWith(undefined, undefined);
+      .toHaveBeenLastCalledWith(undefined, undefined, undefined);
 
   });
 
@@ -308,7 +308,7 @@ describe('TaskList', () => {
     expect(taskServiceMock.createTask).toHaveBeenCalledExactlyOnceWith(request);
     expect(taskServiceMock.updateTask).not.toHaveBeenCalled();
     expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(before + 1);
-    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1');
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1', undefined);
     expect(component.tasks()).toEqual([mockTask]);
     expect(component.formOpen()).toBe(false);
     expect(component.saving()).toBe(false);
@@ -359,7 +359,7 @@ describe('TaskList', () => {
     expect(taskServiceMock.updateTask).toHaveBeenCalledExactlyOnceWith(mockTask.id, changed);
     expect(taskServiceMock.createTask).not.toHaveBeenCalled();
     expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(before + 1);
-    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1');
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1', undefined);
     expect(component.tasks()).toEqual([]);
     expect(component.editingTask()).toBeNull();
     expect(component.formOpen()).toBe(false);
@@ -430,7 +430,7 @@ describe('TaskList', () => {
     component.confirmDelete();
     expect(taskServiceMock.deleteTask).toHaveBeenCalledExactlyOnceWith(mockTask.id);
     expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(before + 1);
-    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', undefined);
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', undefined, undefined);
     expect(component.taskToDelete()).toBeNull();
     expect(component.deleting()).toBe(false);
   });
@@ -495,7 +495,7 @@ describe('TaskList', () => {
     fixture.detectChanges();
 
     expect(component.isAssigner).toBe(false);
-    expect(taskServiceMock.getTasks).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
+    expect(taskServiceMock.getTasks).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined);
     expect(mockUserService.getAssignees).not.toHaveBeenCalled();
 
     component.loadAssignees();
@@ -559,7 +559,7 @@ describe('TaskList', () => {
     expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledExactlyOnceWith(1, { status: 'IN_PROGRESS' });
     expect(component.selectedTask()).toEqual(updatedStatusTask);
     expect(taskServiceMock.getTasks).toHaveBeenCalledTimes(before + 1);
-    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1');
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith('TODO', 'user-1', undefined);
     expect(component.tasks()).toEqual([]);
     expect(component.updatingStatus()).toBe(false);
     expect(component.statusError()).toBeNull();
@@ -573,7 +573,7 @@ describe('TaskList', () => {
     taskServiceMock.getTasks.mockReturnValue(of([updatedStatusTask]));
     component.updateTaskStatus('IN_PROGRESS');
     expect(taskServiceMock.updateTaskStatus).toHaveBeenCalledExactlyOnceWith(1, { status: 'IN_PROGRESS' });
-    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith(undefined, undefined);
+    expect(taskServiceMock.getTasks).toHaveBeenLastCalledWith(undefined, undefined, undefined);
     expect(component.tasks()).toEqual([updatedStatusTask]);
     expect(component.selectedTask()).toEqual(updatedStatusTask);
     expect(component.updatingStatus()).toBe(false);
@@ -693,6 +693,221 @@ describe('TaskList', () => {
     expect(component.error()).toBe('Unable to load tasks. Please try again.');
     expect(component.loading()).toBe(false);
     expect(component.updatingStatus()).toBe(false);
+  });
+
+  // SEARCH-UI-01
+  it('should search tasks after submitting the search form', () => {
+
+    const input = fixture.nativeElement
+      .querySelector('#task-search') as HTMLInputElement;
+
+    input.value = '  website  ';
+    input.dispatchEvent(new Event('input'));
+
+    expect(component.searchDraft()).toBe('  website  ');
+    expect(component.searchTerm()).toBe('');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenCalledTimes(1);
+
+    const form = fixture.nativeElement
+      .querySelector('.search-container') as HTMLFormElement;
+
+    form.dispatchEvent(
+      new Event('submit', { cancelable: true })
+    );
+
+    expect(component.searchTerm()).toBe('website');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        'website'
+      );
+  });
+
+  // SEARCH-UI-02
+  it('should combine search with existing filters', () => {
+
+    component.onStatusChanged('TODO');
+    component.onAssigneeChanged('user-1');
+
+    component.searchDraft.set('website');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        'TODO',
+        'user-1',
+        'website'
+      );
+  });
+
+  // SEARCH-UI-03
+  it('should clear search while preserving active filters', () => {
+
+    component.onStatusChanged('TODO');
+    component.onAssigneeChanged('user-1');
+
+    component.searchDraft.set('website');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    component.clearSearch();
+
+    expect(component.searchDraft()).toBe('');
+    expect(component.searchTerm()).toBe('');
+
+    expect(component.selectedStatus()).toBe('TODO');
+    expect(component.selectedAssignee()).toBe('user-1');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        'TODO',
+        'user-1',
+        undefined
+      );
+  });
+
+  // SEARCH-UI-04
+  it('should allow an assignee to search without restricted filters', () => {
+
+    mountWithRoles(false, true);
+
+    expect(
+      fixture.nativeElement.querySelector('#task-search')
+    ).not.toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector('app-task-filters')
+    ).toBeNull();
+
+    component.searchDraft.set('website');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        'website'
+      );
+
+    expect(mockUserService.getAssignees)
+      .not.toHaveBeenCalled();
+  });
+
+  // SEARCH-UI-05
+  it('should ignore blank search terms', () => {
+
+    component.searchDraft.set('   ');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    expect(component.searchDraft()).toBe('');
+    expect(component.searchTerm()).toBe('');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        undefined
+      );
+  });
+
+  // SEARCH-UI-06
+  it('should display an empty state when search returns no tasks', () => {
+
+    taskServiceMock.getTasks.mockReturnValue(of([]));
+
+    component.searchDraft.set('website');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent)
+      .toContain(
+        'No tasks match your search and any active filters.'
+      );
+
+    const clearButton = fixture.nativeElement
+      .querySelector('.empty-state .retry-button');
+
+    expect(clearButton).not.toBeNull();
+
+    clearButton.click();
+
+    expect(component.searchTerm()).toBe('');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        undefined
+      );
+  });
+
+  // SEARCH-UI-07
+  it('should block search while a task form is open', () => {
+
+    component.openCreateForm();
+
+    expect(component.formOpen()).toBe(true);
+
+    component.searchDraft.set('website');
+
+    const before = taskServiceMock.getTasks.mock.calls.length;
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    component.clearSearch();
+
+    expect(component.searchTerm()).toBe('');
+    expect(component.searchDraft()).toBe('website');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenCalledTimes(before);
+  });
+
+  // SEARCH-UI-08
+  it('should preserve active search when clearing filters', () => {
+
+    component.onStatusChanged('TODO');
+    component.onAssigneeChanged('user-1');
+
+    component.searchDraft.set('website');
+
+    component.onSearchSubmitted(
+      new Event('submit')
+    );
+
+    component.clearFilters();
+
+    expect(component.selectedStatus()).toBe('');
+    expect(component.selectedAssignee()).toBe('');
+    expect(component.searchTerm()).toBe('website');
+
+    expect(taskServiceMock.getTasks)
+      .toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        'website'
+      );
   });
 
 });
