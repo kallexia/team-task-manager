@@ -100,6 +100,12 @@ public class SecurityConfig {
                     HttpMethod.POST,
                     "/api/tasks/{taskId}/comments"
                 ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Task status history retrieval
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/tasks/{taskId}/status-history"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
                 
                 // Eligible assignee lookup
                 .requestMatchers(

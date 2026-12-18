@@ -9,6 +9,7 @@ import com.northwind.teamtaskmanager.task.mapper.TaskMapper;
 import com.northwind.teamtaskmanager.task.repository.TaskRepository;
 import com.northwind.teamtaskmanager.task.repository.TaskCommentRepository;
 import com.northwind.teamtaskmanager.user.service.UserService;
+import com.northwind.teamtaskmanager.task.repository.TaskStatusHistoryRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,6 +41,9 @@ class TaskCommentServiceTest {
 
     @Mock
     private TaskCommentRepository commentRepository;
+
+    @Mock
+        private TaskStatusHistoryRepository statusHistoryRepository;
 
     @Mock
     private UserService userService;
@@ -70,6 +76,7 @@ class TaskCommentServiceTest {
 
         TaskService taskService = new TaskService(
                 taskRepository,
+                statusHistoryRepository,
                 taskMapper,
                 userService
         );

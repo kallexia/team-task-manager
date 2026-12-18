@@ -15,6 +15,10 @@ import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import com.northwind.teamtaskmanager.task.mapper.TaskMapper;
 import com.northwind.teamtaskmanager.task.repository.TaskRepository;
 import com.northwind.teamtaskmanager.user.service.UserService;
+import com.northwind.teamtaskmanager.task.repository.TaskStatusHistoryRepository;
+import com.northwind.teamtaskmanager.task.entity.TaskStatusHistory;
+import com.northwind.teamtaskmanager.task.repository.TaskStatusHistoryRepository;
+
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -50,6 +55,9 @@ class TaskServiceTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private TaskStatusHistoryRepository statusHistoryRepository;
 
     @InjectMocks
     private TaskService taskService;
@@ -85,11 +93,11 @@ class TaskServiceTest {
 
         taskResponse = new TaskMapper().toResponse(task, DISPLAY_NAMES);
         lenient().when(userService.resolveDisplayNames(anySet())).thenReturn(DISPLAY_NAMES);
-    }
+        }
 
-    // UT-01
-    @Test
-    void shouldCreateTask() {
+        // UT-01
+        @Test
+        void shouldCreateTask() {
 
         CreateTaskRequest request = new CreateTaskRequest(
                 "Test task",
@@ -118,11 +126,11 @@ class TaskServiceTest {
         verify(userService).validateAssignee("assignee-001");
         verify(userService).resolveDisplayNames(Set.of("assignee-001", "assigner-001"));
         verify(taskMapper).toResponse(task, DISPLAY_NAMES);
-    }
+        }
 
-    // UT-02
-    @Test
-    void shouldReturnAllTasks() {
+        // UT-02
+        @Test
+        void shouldReturnAllTasks() {
 
         when(taskRepository.findAllByOrderByCreatedAtDesc())
                 .thenReturn(List.of(task));
@@ -137,11 +145,11 @@ class TaskServiceTest {
 
         verify(taskRepository).findAllByOrderByCreatedAtDesc();
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // UT-03
-    @Test
-    void shouldReturnTaskById() {
+        // UT-03
+        @Test
+        void shouldReturnTaskById() {
 
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.of(task));
@@ -154,11 +162,11 @@ class TaskServiceTest {
         assertThat(result).isEqualTo(taskResponse);
 
         verify(taskRepository).findById(1L);
-    }
+        }
 
-    // UT-04
-    @Test
-    void shouldThrowExceptionWhenTaskDoesNotExist() {
+        // UT-04
+        @Test
+        void shouldThrowExceptionWhenTaskDoesNotExist() {
 
         when(taskRepository.findById(99L))
                 .thenReturn(Optional.empty());
@@ -168,11 +176,11 @@ class TaskServiceTest {
                 .hasMessageContaining("99");
 
         verifyNoInteractions(taskMapper);
-    }
+        }
 
-    // UT-05
-    @Test
-    void shouldUpdateTask() {
+        // UT-05
+        @Test
+        void shouldUpdateTask() {
 
         UpdateTaskRequest request = new UpdateTaskRequest(
                 "Updated title",
@@ -205,11 +213,11 @@ class TaskServiceTest {
 
         verify(taskMapper).updateEntity(task, request);
         verify(taskMapper).toResponse(task, DISPLAY_NAMES);
-    }
+        }
 
-    // UT-06
-    @Test
-    void shouldDeleteTask() {
+        // UT-06
+        @Test
+        void shouldDeleteTask() {
 
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.of(task));
@@ -219,11 +227,11 @@ class TaskServiceTest {
         verify(taskRepository).findById(1L);
         verify(taskRepository).delete(task);
         verifyNoInteractions(taskMapper);
-    }
+        }
 
-    // UT-07
-    @Test
-    void shouldUpdateTaskStatusWhenTransitionIsValid() {
+        // UT-07
+        @Test
+        void shouldUpdateTaskStatusWhenTransitionIsValid() {
 
         UpdateTaskStatusRequest request =
                 new UpdateTaskStatusRequest(TaskStatus.IN_PROGRESS);
@@ -245,11 +253,11 @@ class TaskServiceTest {
                 .isEqualTo(TaskStatus.IN_PROGRESS);
 
         verify(taskMapper).toResponse(task, DISPLAY_NAMES);
-    }
+        }
 
-    // UT-08
-    @Test
-    void shouldRejectInvalidStatusTransition() {
+        // UT-08
+        @Test
+        void shouldRejectInvalidStatusTransition() {
 
         UpdateTaskStatusRequest request =
                 new UpdateTaskStatusRequest(TaskStatus.DONE);
@@ -266,11 +274,11 @@ class TaskServiceTest {
 
         verify(taskRepository, never()).save(any(Task.class));
         verifyNoInteractions(taskMapper);
-    }
+        }
 
-    // UT-09
-    @Test
-    void shouldFilterTasksByStatus() {
+        // UT-09
+        @Test
+        void shouldFilterTasksByStatus() {
 
         when(taskRepository
                 .findByStatusOrderByCreatedAtDesc(TaskStatus.TODO))
@@ -288,11 +296,11 @@ class TaskServiceTest {
                 .findByStatusOrderByCreatedAtDesc(TaskStatus.TODO);
 
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // UT-10
-    @Test
-    void shouldFilterTasksByAssignee() {
+        // UT-10
+        @Test
+        void shouldFilterTasksByAssignee() {
 
         when(taskRepository
                 .findByAssigneeIdOrderByCreatedAtDesc("assignee-001"))
@@ -310,11 +318,11 @@ class TaskServiceTest {
                 .findByAssigneeIdOrderByCreatedAtDesc("assignee-001");
 
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // UT-11
-    @Test
-    void shouldFilterTasksByStatusAndAssignee() {
+        // UT-11
+        @Test
+        void shouldFilterTasksByStatusAndAssignee() {
 
         when(taskRepository
                 .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
@@ -335,11 +343,11 @@ class TaskServiceTest {
                         TaskStatus.TODO, "assignee-001");
 
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // UT-12
-    @Test
-    void shouldReturnEmptyListWhenNoTasksExist() {
+        // UT-12
+        @Test
+        void shouldReturnEmptyListWhenNoTasksExist() {
 
         when(taskRepository.findAllByOrderByCreatedAtDesc())
                 .thenReturn(List.of());
@@ -350,11 +358,11 @@ class TaskServiceTest {
         assertThat(result).isEmpty();
 
         verifyNoInteractions(taskMapper, userService);
-    }
+        }
 
-    // UT-13
-    @Test
-    void shouldResolveDisplayNamesOnceForMultipleTasks() {
+        // UT-13
+        @Test
+        void shouldResolveDisplayNamesOnceForMultipleTasks() {
         Task second = new Task("Second task", "Description", TaskPriority.HIGH,
                 deadline, "assignee-002", "assigner-001");
         TaskResponse secondResponse = new TaskMapper().toResponse(second, DISPLAY_NAMES);
@@ -366,43 +374,43 @@ class TaskServiceTest {
                 .containsExactly(taskResponse, secondResponse);
         verify(userService).resolveDisplayNames(Set.of("assignee-001", "assignee-002", "assigner-001"));
         verifyNoMoreInteractions(userService);
-    }
+        }
 
-    // OWN-01
-    @Test
-    void shouldReturnOnlyTasksAssignedToAuthenticatedAssignee() {
+        // OWN-01
+        @Test
+        void shouldReturnOnlyTasksAssignedToAuthenticatedAssignee() {
         when(taskRepository.findByAssigneeIdOrderByCreatedAtDesc("assignee-001"))
                 .thenReturn(List.of(task));
         when(taskMapper.toResponse(task, DISPLAY_NAMES)).thenReturn(taskResponse);
         assertThat(taskService.getAllTasks(null, null, null, ASSIGNEE_1)).containsExactly(taskResponse);
         verify(taskRepository).findByAssigneeIdOrderByCreatedAtDesc("assignee-001");
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // OWN-02
-    @Test
-    void shouldAllowAssigneeToReadOwnTask() {
+        // OWN-02
+        @Test
+        void shouldAllowAssigneeToReadOwnTask() {
         when(taskRepository.findByIdAndAssigneeId(1L, "assignee-001")).thenReturn(Optional.of(task));
         when(taskMapper.toResponse(task, DISPLAY_NAMES)).thenReturn(taskResponse);
         assertThat(taskService.getTaskById(1L, ASSIGNEE_1)).isEqualTo(taskResponse);
         verify(taskRepository).findByIdAndAssigneeId(1L, "assignee-001");
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // OWN-03
-    @Test
-    void shouldRejectAssigneeReadingAnotherUsersTask() {
+        // OWN-03
+        @Test
+        void shouldRejectAssigneeReadingAnotherUsersTask() {
         when(taskRepository.findByIdAndAssigneeId(1L, "assignee-002")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> taskService.getTaskById(1L, ASSIGNEE_2))
                 .isInstanceOf(TaskNotFoundException.class);
         verify(taskRepository).findByIdAndAssigneeId(1L, "assignee-002");
         verifyNoMoreInteractions(taskRepository);
         verifyNoInteractions(taskMapper, userService);
-    }
+        }
 
-    // OWN-04
-    @Test
-    void shouldAllowAssigneeToUpdateOwnTaskStatus() {
+        // OWN-04
+        @Test
+        void shouldAllowAssigneeToUpdateOwnTaskStatus() {
         when(taskRepository.findByIdAndAssigneeId(1L, "assignee-001")).thenReturn(Optional.of(task));
         when(taskMapper.toResponse(task, DISPLAY_NAMES))
                 .thenAnswer(invocation -> new TaskMapper().toResponse(task, DISPLAY_NAMES));
@@ -412,11 +420,11 @@ class TaskServiceTest {
         assertThat(task.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
         verify(taskRepository).findByIdAndAssigneeId(1L, "assignee-001");
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // OWN-05
-    @Test
-    void shouldRejectAssigneeUpdatingAnotherUsersTaskStatus() {
+        // OWN-05
+        @Test
+        void shouldRejectAssigneeUpdatingAnotherUsersTaskStatus() {
         when(taskRepository.findByIdAndAssigneeId(1L, "assignee-002")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> taskService.updateTaskStatus(1L,
                 new UpdateTaskStatusRequest(TaskStatus.IN_PROGRESS), ASSIGNEE_2))
@@ -425,65 +433,66 @@ class TaskServiceTest {
         verify(taskRepository).findByIdAndAssigneeId(1L, "assignee-002");
         verifyNoMoreInteractions(taskRepository);
         verifyNoInteractions(taskMapper, userService);
-    }
+        verifyNoInteractions(statusHistoryRepository);
+        }
 
-    // OWN-06
-    @Test
-    void shouldRejectAssigneeUsingStatusFilter() {
+        // OWN-06
+        @Test
+        void shouldRejectAssigneeUsingStatusFilter() {
         assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, null, null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-07
-    @Test
-    void shouldRejectAssigneeUsingAssigneeFilter() {
+        // OWN-07
+        @Test
+        void shouldRejectAssigneeUsingAssigneeFilter() {
         assertThatThrownBy(() -> taskService.getAllTasks(null,  "assignee-002", null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-08
-    @Test
-    void shouldRejectAssigneeUsingCombinedFilter() {
+        // OWN-08
+        @Test
+        void shouldRejectAssigneeUsingCombinedFilter() {
         assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, "assignee-002", null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-09
-    @Test
-    void shouldRejectAssigneeCreatingTask() {
+        // OWN-09
+        @Test
+        void shouldRejectAssigneeCreatingTask() {
         assertThatThrownBy(() -> taskService.createTask(new CreateTaskRequest("Task", "Description", TaskPriority.MEDIUM, deadline, "assignee-002"), ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-10
-    @Test
-    void shouldRejectAssigneeEditingTask() {
+        // OWN-10
+        @Test
+        void shouldRejectAssigneeEditingTask() {
         assertThatThrownBy(() -> taskService.updateTask(1L, new UpdateTaskRequest("Task", "Description", TaskPriority.MEDIUM, deadline, "assignee-002"), ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-11
-    @Test
-    void shouldRejectAssigneeDeletingTask() {
+        // OWN-11
+        @Test
+        void shouldRejectAssigneeDeletingTask() {
         assertThatThrownBy(() -> taskService.deleteTask(1L, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
-    }
+        }
 
-    // OWN-12
-    @Test
-    void shouldEnforceOwnershipAfterReassignment() {
+        // OWN-12
+        @Test
+        void shouldEnforceOwnershipAfterReassignment() {
         UpdateTaskRequest request = new UpdateTaskRequest("Updated title", "Description",
                 TaskPriority.HIGH, deadline, "assignee-002");
         when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
         doAnswer(invocation -> {
-            new TaskMapper().updateEntity(task, request);
-            return null;
+                new TaskMapper().updateEntity(task, request);
+                return null;
         }).when(taskMapper).updateEntity(task, request);
         when(taskMapper.toResponse(task, DISPLAY_NAMES))
                 .thenAnswer(invocation -> new TaskMapper().toResponse(task, DISPLAY_NAMES));
@@ -504,11 +513,11 @@ class TaskServiceTest {
         verify(taskRepository, times(2)).findByIdAndAssigneeId(1L, "assignee-001");
         verify(taskRepository).findByIdAndAssigneeId(1L, "assignee-002");
         verifyNoMoreInteractions(taskRepository);
-    }
+        }
 
-    // VAL-01
-    @Test
-    void shouldRejectCreationWithInvalidAssignee() {
+        // VAL-01
+        @Test
+        void shouldRejectCreationWithInvalidAssignee() {
         var request = new CreateTaskRequest("Task", "Description", TaskPriority.MEDIUM,
                 deadline, "invalid-user");
         doThrow(new InvalidAssigneeException("invalid-user"))
@@ -518,11 +527,11 @@ class TaskServiceTest {
         verify(userService).validateAssignee("invalid-user");
         verifyNoMoreInteractions(userService);
         verifyNoInteractions(taskRepository, taskMapper);
-    }
+        }
 
-    // VAL-02
-    @Test
-    void shouldRejectUpdateWithInvalidAssigneeWithoutMutation() {
+        // VAL-02
+        @Test
+        void shouldRejectUpdateWithInvalidAssigneeWithoutMutation() {
         var request = new UpdateTaskRequest("Changed", "Changed", TaskPriority.HIGH,
                 deadline.plusDays(1), "invalid-user");
         when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
@@ -536,11 +545,11 @@ class TaskServiceTest {
         verifyNoInteractions(taskMapper);
         verify(userService).validateAssignee("invalid-user");
         verifyNoMoreInteractions(userService);
-    }
+        }
 
-    // VAL-03
-    @Test
-    void shouldRejectCreationWhenIdentityProviderIsUnavailable() {
+        // VAL-03
+        @Test
+        void shouldRejectCreationWhenIdentityProviderIsUnavailable() {
         var request = new CreateTaskRequest("Task", "Description", TaskPriority.MEDIUM,
                 deadline, "assignee-001");
         doThrow(new KeycloakUnavailableException("Unavailable"))
@@ -550,23 +559,88 @@ class TaskServiceTest {
         verifyNoInteractions(taskRepository, taskMapper);
         verify(userService).validateAssignee("assignee-001");
         verifyNoMoreInteractions(userService);
-    }
+        }
 
-    // VAL-04
-    @Test
-    void shouldRejectUpdateWhenIdentityProviderIsUnavailable() {
-        var request = new UpdateTaskRequest("Changed", "Changed", TaskPriority.HIGH,
-                deadline, "assignee-002");
-        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
-        doThrow(new KeycloakUnavailableException("Unavailable"))
-                .when(userService).validateAssignee("assignee-002");
-        assertThatThrownBy(() -> taskService.updateTask(1L, request, ASSIGNER))
-                .isInstanceOf(KeycloakUnavailableException.class);
-        assertThat(new TaskMapper().toResponse(task, DISPLAY_NAMES)).isEqualTo(taskResponse);
-        verify(taskRepository).findById(1L);
-        verifyNoMoreInteractions(taskRepository);
-        verifyNoInteractions(taskMapper);
-        verify(userService).validateAssignee("assignee-002");
-        verifyNoMoreInteractions(userService);
-    }
+        // VAL-04
+        @Test
+        void shouldRejectUpdateWhenIdentityProviderIsUnavailable() {
+                var request = new UpdateTaskRequest("Changed", "Changed", TaskPriority.HIGH,
+                        deadline, "assignee-002");
+                when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
+                doThrow(new KeycloakUnavailableException("Unavailable"))
+                        .when(userService).validateAssignee("assignee-002");
+                assertThatThrownBy(() -> taskService.updateTask(1L, request, ASSIGNER))
+                        .isInstanceOf(KeycloakUnavailableException.class);
+                assertThat(new TaskMapper().toResponse(task, DISPLAY_NAMES)).isEqualTo(taskResponse);
+                verify(taskRepository).findById(1L);
+                verifyNoMoreInteractions(taskRepository);
+                verifyNoInteractions(taskMapper);
+                verify(userService).validateAssignee("assignee-002");
+                verifyNoMoreInteractions(userService);
+        }
+
+        // VAL-05
+        @Test
+        void shouldRecordHistoryWhenStatusChanges() {
+        when(taskRepository.findById(1L))
+                .thenReturn(Optional.of(task));
+
+        when(taskMapper.toResponse(task, DISPLAY_NAMES))
+                .thenReturn(taskResponse);
+
+        taskService.updateTaskStatus(
+                1L,
+                new UpdateTaskStatusRequest(TaskStatus.IN_PROGRESS),
+                ASSIGNER
+        );
+
+        ArgumentCaptor<TaskStatusHistory> captor =
+                ArgumentCaptor.forClass(TaskStatusHistory.class);
+
+        verify(statusHistoryRepository).save(captor.capture());
+
+        TaskStatusHistory history = captor.getValue();
+
+        assertThat(history.getTask()).isEqualTo(task);
+        assertThat(history.getPreviousStatus()).isEqualTo(TaskStatus.TODO);
+        assertThat(history.getNewStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
+        assertThat(history.getChangedById()).isEqualTo(ASSIGNER.userId());
+        }
+
+        // VAL-06
+        @Test
+        void shouldNotRecordHistoryWhenStatusRemainsUnchanged() {
+        when(taskRepository.findById(1L))
+                .thenReturn(Optional.of(task));
+
+        when(taskMapper.toResponse(task, DISPLAY_NAMES))
+                .thenReturn(taskResponse);
+
+        taskService.updateTaskStatus(
+                1L,
+                new UpdateTaskStatusRequest(TaskStatus.TODO),
+                ASSIGNER
+        );
+
+        verifyNoInteractions(statusHistoryRepository);
+
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.TODO);
+        }
+
+        // VAL-07
+        @Test
+        void shouldNotRecordHistoryForInvalidStatusTransition() {
+        when(taskRepository.findById(1L))
+                .thenReturn(Optional.of(task));
+
+        assertThatThrownBy(() -> taskService.updateTaskStatus(
+                1L,
+                new UpdateTaskStatusRequest(TaskStatus.DONE),
+                ASSIGNER
+        )).isInstanceOf(InvalidTaskStatusTransitionException.class);
+
+        verifyNoInteractions(statusHistoryRepository);
+
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.TODO);
+        }
 }
