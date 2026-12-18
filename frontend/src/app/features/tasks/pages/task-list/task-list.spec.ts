@@ -8,6 +8,7 @@ import { TaskService } from '../../services/task.service';
 import { UserService } from '../../services/user.service';
 import { TaskResponse } from '../../models/task-response';
 import {TaskCommentService} from '../../services/task-comment.service';
+import {TaskStatusHistoryService} from '../../services/task-status-history.service';
 
 describe('TaskList', () => {
 
@@ -41,6 +42,10 @@ describe('TaskList', () => {
 
   };
 
+  const historyServiceMock = {
+    getHistory: vi.fn()
+  };
+
   const assignees = [
     { id: 'user-1', username: 'assignee1', displayName: 'First User' },
     { id: 'user-2', username: 'assignee2', displayName: 'Second User' }
@@ -71,8 +76,8 @@ describe('TaskList', () => {
     commentServiceMock.getComments.mockReturnValue(of([]));
     authServiceMock.isAssigner.mockReturnValue(true);
     authServiceMock.isAssignee.mockReturnValue(false);
-
     taskServiceMock.getTasks.mockReturnValue(of([]));
+    historyServiceMock.getHistory.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [TaskList],
@@ -93,7 +98,11 @@ describe('TaskList', () => {
         {
           provide: TaskCommentService,
           useValue: commentServiceMock
-        }
+        },
+        {
+          provide: TaskStatusHistoryService,
+          useValue: historyServiceMock
+        }   
       ]
     }).compileComponents();
 

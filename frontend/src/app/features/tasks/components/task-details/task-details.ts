@@ -21,9 +21,11 @@ import {
   TaskComments
 } from '../task-comments/task-comments';
 
+import { TaskStatusHistory } from '../task-status-history/task-status-history';
+
 @Component({
   selector: 'app-task-details',
-  imports: [DatePipe, TaskComments],
+  imports: [DatePipe, TaskComments, TaskStatusHistory],
   templateUrl: './task-details.html',
   styleUrl: './task-details.css'
 })

@@ -19,6 +19,10 @@ import {
   TaskCommentResponse
 } from '../../models/task-comment-response';
 
+import {
+  TaskStatusHistoryService
+} from '../../services/task-status-history.service';
+
 describe('TaskDetails', () => {
 
   let component: TaskDetails;
@@ -41,6 +45,9 @@ describe('TaskDetails', () => {
 
   const showModalMock = vi.fn();
   const closeMock = vi.fn();
+  const historyServiceMock = {
+    getHistory: vi.fn()
+  };  
 
   const commentServiceMock = {
 
@@ -94,12 +101,20 @@ describe('TaskDetails', () => {
 
     commentServiceMock.getComments.mockReturnValue(of([]));
 
+    historyServiceMock.getHistory.mockReset();
+
+    historyServiceMock.getHistory.mockReturnValue(of([]));
+
     await TestBed.configureTestingModule({
       imports: [TaskDetails],
       providers: [
         {
           provide: TaskCommentService,
           useValue: commentServiceMock
+        },
+        {
+          provide: TaskStatusHistoryService,
+          useValue: historyServiceMock
         }
       ]
     }).compileComponents();
@@ -364,6 +379,35 @@ describe('TaskDetails', () => {
     expect(
       fixture.nativeElement.querySelector('.close-button').disabled
     ).toBe(false);
+  });
+
+  it('should display and load status history for the selected task', () => {
+
+    expect(
+      fixture.nativeElement.querySelector(
+        'app-task-status-history'
+      )
+    ).not.toBeNull();
+
+    expect(historyServiceMock.getHistory)
+      .toHaveBeenCalledWith(mockTask.id);
+
+  });
+
+  it('should refresh history when the selected task status changes', () => {
+
+    historyServiceMock.getHistory.mockClear();
+
+    fixture.componentRef.setInput('task', {
+      ...mockTask,
+      status: 'IN_PROGRESS'
+    });
+
+    fixture.detectChanges();
+
+    expect(historyServiceMock.getHistory)
+      .toHaveBeenCalledExactlyOnceWith(mockTask.id);
+
   });
 
 });
