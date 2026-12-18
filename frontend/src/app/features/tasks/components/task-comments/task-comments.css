@@ -1,0 +1,146 @@
+.comments-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.comments-section h4 {
+  margin: 0 0 16px;
+  color: #172b42;
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 20px;
+}
+
+.comment-card {
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.comment-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #172b42;
+  background-color: #e2e8f0;
+  font-weight: 600;
+}
+
+.comment-author {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.comment-author strong {
+  font-size: 13px;
+  color: #172b42;
+}
+
+.comment-author time {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.comment-content {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comments-notice {
+  font-size: 14px;
+  color: #64748b;
+}
+
+.comments-error {
+  font-size: 14px;
+  color: #b91c1c;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.comment-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.comment-form textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.comment-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.character-counter {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.post-comment-button,
+.retry-comments-button {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 6px;
+  background-color: #172b42;
+  color: white;
+  cursor: pointer;
+}
+
+.post-comment-button:hover:not(:disabled),
+.retry-comments-button:hover:not(:disabled) {
+  background-color: #243d57;
+}
+
+button:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}

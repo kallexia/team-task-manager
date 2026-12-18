@@ -15,7 +15,7 @@
       type="button"
       class="close-icon"
       aria-label="Close task details"
-      [disabled]="updatingStatus()"
+      [disabled]="updatingStatus() || commentsSaving()"
       (click)="close()">
 
       &times;
@@ -104,7 +104,7 @@
             <button
                 type="button"
                 class="status-action-button"
-                [disabled]="updatingStatus() || statusActionsDisabled()"
+                [disabled]="updatingStatus() || statusActionsDisabled() || commentsSaving()"
                 (click)="changeStatus(status)">
 
                 {{ status.replace('_', ' ') }}
@@ -141,6 +141,14 @@
         }
 
     </section>
+    }
+
+     @for (taskId of [task().id]; track taskId) {
+
+      <app-task-comments
+        [taskId]="taskId"
+        [disabled]="updatingStatus() || statusActionsDisabled()">
+      </app-task-comments>
 
     }
 
@@ -151,7 +159,7 @@
     <button
       type="button"
       class="close-button"
-      [disabled]="updatingStatus()"
+      [disabled]="updatingStatus() || commentsSaving()"
       (click)="close()">
 
       Close

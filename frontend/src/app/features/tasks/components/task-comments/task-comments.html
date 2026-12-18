@@ -1,0 +1,128 @@
+<section
+  class="comments-section"
+  aria-labelledby="comments-heading">
+
+  <h4 id="comments-heading">
+    Comments ({{ comments().length }})
+  </h4>
+
+  @if (loading()) {
+
+    <p class="comments-notice" role="status">
+      Loading comments...
+    </p>
+
+  } @else if (loadError()) {
+
+    <p class="comments-error" role="alert">
+      {{ loadError() }}
+    </p>
+
+    <button
+      type="button"
+      class="retry-comments-button"
+      [disabled]="disabled() || saving()"
+      (click)="loadComments()">
+
+      Retry
+
+    </button>
+
+  } @else if (comments().length === 0) {
+
+    <p class="comments-notice">
+      No comments yet.
+    </p>
+
+  } @else {
+
+    <div class="comments-list">
+
+      @for (comment of comments(); track comment.id) {
+
+        <article class="comment-card">
+
+          <div class="comment-header">
+
+            <div class="comment-avatar" aria-hidden="true">
+              {{ comment.createdByDisplayName.charAt(0).toUpperCase() }}
+            </div>
+
+            <div class="comment-author">
+
+              <strong>
+                {{ comment.createdByDisplayName }}
+              </strong>
+
+              <time [attr.datetime]="comment.createdAt">
+
+                {{ comment.createdAt | date:'dd MMM yyyy, HH:mm' }}
+
+              </time>
+
+            </div>
+
+          </div>
+
+          <p class="comment-content">
+            {{ comment.content }}
+          </p>
+
+        </article>
+
+      }
+
+    </div>
+
+  }
+
+  <form
+    class="comment-form"
+    (submit)="submitComment($event)">
+
+    <label for="comment-content">
+      Add a comment
+    </label>
+
+    <textarea
+      #commentInput
+      id="comment-content"
+      rows="4"
+      placeholder="Write your comment here..."
+      aria-describedby="comment-counter"
+      [value]="content()"
+      [maxLength]="maxLength"
+      [disabled]="disabled() || loading() || saving()"
+      (input)="content.set(commentInput.value)">
+    </textarea>
+
+    @if (submitError()) {
+
+      <p class="comments-error" role="alert">
+        {{ submitError() }}
+      </p>
+
+    }
+
+    <div class="comment-form-actions">
+
+      <span class="character-counter" id="comment-counter">
+
+        {{ content().length }} / {{ maxLength }} characters
+
+      </span>
+
+      <button
+        type="submit"
+        class="post-comment-button"
+        [disabled]="!canSubmit()">
+
+        {{ saving() ? 'Posting...' : 'Post comment' }}
+
+      </button>
+
+    </div>
+
+  </form>
+
+</section>

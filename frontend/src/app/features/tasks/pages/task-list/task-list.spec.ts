@@ -7,6 +7,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { TaskService } from '../../services/task.service';
 import { UserService } from '../../services/user.service';
 import { TaskResponse } from '../../models/task-response';
+import {TaskCommentService} from '../../services/task-comment.service';
 
 describe('TaskList', () => {
 
@@ -31,6 +32,13 @@ describe('TaskList', () => {
     isAssigner: vi.fn(),
     isAssignee: vi.fn(),
     logout: async () => {}
+  };
+
+  const commentServiceMock = {
+
+    getComments: vi.fn(),
+    createComment: vi.fn()
+
   };
 
   const assignees = [
@@ -60,6 +68,7 @@ describe('TaskList', () => {
   beforeEach(async () => {
 
     vi.resetAllMocks();
+    commentServiceMock.getComments.mockReturnValue(of([]));
     authServiceMock.isAssigner.mockReturnValue(true);
     authServiceMock.isAssignee.mockReturnValue(false);
 
@@ -80,6 +89,10 @@ describe('TaskList', () => {
         {
           provide: UserService,
           useValue: mockUserService
+        },
+        {
+          provide: TaskCommentService,
+          useValue: commentServiceMock
         }
       ]
     }).compileComponents();

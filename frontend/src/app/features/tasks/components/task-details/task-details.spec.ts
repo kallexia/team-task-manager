@@ -4,6 +4,21 @@ import { afterAll, beforeAll, vi } from 'vitest';
 import { TaskDetails } from './task-details';
 import { TaskResponse } from '../../models/task-response';
 
+import { of, Subject } from 'rxjs';
+import { By } from '@angular/platform-browser';
+
+import {
+  TaskCommentService
+} from '../../services/task-comment.service';
+
+import {
+  TaskComments
+} from '../task-comments/task-comments';
+
+import {
+  TaskCommentResponse
+} from '../../models/task-comment-response';
+
 describe('TaskDetails', () => {
 
   let component: TaskDetails;
@@ -26,6 +41,13 @@ describe('TaskDetails', () => {
 
   const showModalMock = vi.fn();
   const closeMock = vi.fn();
+
+  const commentServiceMock = {
+
+    getComments: vi.fn(),
+    createComment: vi.fn()
+
+  };
 
   let originalShowModal: PropertyDescriptor | undefined;
   let originalClose: PropertyDescriptor | undefined;
@@ -67,9 +89,19 @@ describe('TaskDetails', () => {
   beforeEach(async () => {
     showModalMock.mockClear();
     closeMock.mockClear();
+    commentServiceMock.getComments.mockReset();
+    commentServiceMock.createComment.mockReset();
+
+    commentServiceMock.getComments.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
-      imports: [TaskDetails]
+      imports: [TaskDetails],
+      providers: [
+        {
+          provide: TaskCommentService,
+          useValue: commentServiceMock
+        }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(TaskDetails);
@@ -260,6 +292,78 @@ describe('TaskDetails', () => {
     expect(alert).not.toBeNull();
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.textContent).toContain('Unable to update task status.');
+  });
+
+  // COMMENT-DETAILS-01
+  it('should load comments for the selected task', () => {
+
+    expect(
+      fixture.nativeElement.querySelector('app-task-comments')
+    ).not.toBeNull();
+
+    expect(commentServiceMock.getComments)
+      .toHaveBeenCalledExactlyOnceWith(mockTask.id);
+  });
+
+  // COMMENT-DETAILS-02
+  it('should block closing and status updates while posting a comment', () => {
+
+    enableStatusActions();
+
+    const response$ = new Subject<TaskCommentResponse>();
+
+    commentServiceMock.createComment
+      .mockReturnValue(response$);
+
+    const commentsComponent = fixture.debugElement
+      .query(By.directive(TaskComments))
+      .componentInstance as TaskComments;
+
+    commentsComponent.content.set('Test comment');
+
+    commentsComponent.submitComment(
+      new Event('submit')
+    );
+
+    fixture.detectChanges();
+
+    expect(component.commentsSaving()).toBe(true);
+
+    expect(
+      fixture.nativeElement.querySelector('.close-button').disabled
+    ).toBe(true);
+
+    expect(
+      fixture.nativeElement.querySelector('.status-action-button').disabled
+    ).toBe(true);
+
+    const listener = vi.fn();
+
+    component.statusChanged.subscribe(listener);
+
+    component.changeStatus('IN_PROGRESS');
+
+    expect(listener).not.toHaveBeenCalled();
+
+    component.close();
+
+    expect(closeMock).not.toHaveBeenCalled();
+
+    const event = new Event('cancel', { cancelable: true });
+
+    component.onCancel(event);
+
+    expect(event.defaultPrevented).toBe(true);
+
+    response$.complete();
+
+    fixture.detectChanges();
+
+    expect(component.commentsSaving()).toBe(false);
+
+    expect(
+      fixture.nativeElement.querySelector('.close-button').disabled
+    ).toBe(false);
   });
 
 });
