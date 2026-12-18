@@ -48,7 +48,16 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
 
             .authorizeHttpRequests(auth -> auth
-
+                // OpenAPI documentation and Swagger UI
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml",
+                    "/swagger-ui.html",
+                    "/swagger-ui/**"
+                ).permitAll()
+                
                 // Task retrieval: assigners and assignees
                 .requestMatchers(
                     HttpMethod.GET,
@@ -80,6 +89,24 @@ public class SecurityConfig {
                     "/api/tasks/{id}/status"
                 ).hasAnyRole("ASSIGNER", "ASSIGNEE")
 
+                // Task comment retrieval
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/tasks/{taskId}/comments"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Task comment creation
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/tasks/{taskId}/comments"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Task status history retrieval
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/tasks/{taskId}/status-history"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+                
                 // Eligible assignee lookup
                 .requestMatchers(
                         HttpMethod.GET,

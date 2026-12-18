@@ -11,8 +11,9 @@ import com.northwind.teamtaskmanager.task.dto.UpdateTaskStatusRequest;
 import com.northwind.teamtaskmanager.task.enums.TaskStatus;
 import com.northwind.teamtaskmanager.exception.InvalidTaskStatusTransitionException;
 import com.northwind.teamtaskmanager.security.AuthenticatedUser;
-import org.springframework.security.access.AccessDeniedException;
 import com.northwind.teamtaskmanager.user.service.UserService;
+import com.northwind.teamtaskmanager.task.entity.TaskStatusHistory;
+import com.northwind.teamtaskmanager.task.repository.TaskStatusHistoryRepository;
 
 import java.util.List;
 import java.util.HashSet;
@@ -21,21 +22,25 @@ import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 @Service
 @Transactional(readOnly = true)
 public class TaskService {
 
     private final TaskRepository taskRepository;
+    private final TaskStatusHistoryRepository statusHistoryRepository;
     private final TaskMapper taskMapper;
     private final UserService userService;
 
     public TaskService(
             TaskRepository taskRepository,
+            TaskStatusHistoryRepository statusHistoryRepository,
             TaskMapper taskMapper,
             UserService userService) {
 
         this.taskRepository = taskRepository;
+        this.statusHistoryRepository = statusHistoryRepository;
         this.taskMapper = taskMapper;
         this.userService = userService;
     }
@@ -64,14 +69,27 @@ public class TaskService {
     public List<TaskResponse> getAllTasks(
             TaskStatus status,
             String assigneeId,
+            String search,
             AuthenticatedUser currentUser
     ) {
 
         List<Task> tasks;
 
-        if (currentUser.isAssigner()) {
+        String normalizedSearch = search == null
+            ? null
+            : search.strip();
 
-            if (status != null && assigneeId != null) {
+        boolean hasSearch = normalizedSearch != null
+                && !normalizedSearch.isEmpty();
+
+        if (currentUser.isAssigner()) {
+            if (hasSearch) {
+                tasks = taskRepository.searchTasks(
+                        status,
+                        assigneeId,
+                        normalizedSearch
+                );
+            } else if (status != null && assigneeId != null) {
                 tasks = taskRepository
                         .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
                                 status,
@@ -99,10 +117,18 @@ public class TaskService {
                 );
             }
 
-            tasks = taskRepository
-                    .findByAssigneeIdOrderByCreatedAtDesc(
-                            currentUser.userId()
-                    );
+            if (hasSearch) {
+                tasks = taskRepository.searchTasks(
+                        null,
+                        currentUser.userId(),
+                        normalizedSearch
+                );
+            } else {
+                tasks = taskRepository
+                        .findByAssigneeIdOrderByCreatedAtDesc(
+                                currentUser.userId()
+                        );
+            }
 
         } else {
             throw new AccessDeniedException(
@@ -168,13 +194,27 @@ public class TaskService {
         TaskStatus nextStatus = request.status();
 
         if (!currentStatus.canTransitionTo(nextStatus)) {
+
             throw new InvalidTaskStatusTransitionException(
                     currentStatus,
                     nextStatus
             );
         }
 
+        if (currentStatus == nextStatus) {
+            return toTaskResponse(task);
+        }
+
         task.setStatus(nextStatus);
+
+        TaskStatusHistory history = new TaskStatusHistory(
+                task,
+                currentStatus,
+                nextStatus,
+                currentUser.userId()
+        );
+
+        statusHistoryRepository.save(history);
 
         return toTaskResponse(task);
     }
@@ -195,7 +235,7 @@ public class TaskService {
         }
     }
 
-    private Task findAccessibleTaskById(
+    Task findAccessibleTaskById(
             Long id,
             AuthenticatedUser currentUser
     ) {

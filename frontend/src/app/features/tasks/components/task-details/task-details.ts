@@ -17,9 +17,15 @@ import {
   TASK_STATUS_TRANSITIONS
 } from '../../models/task-status-transitions';
 
+import {
+  TaskComments
+} from '../task-comments/task-comments';
+
+import { TaskStatusHistory } from '../task-status-history/task-status-history';
+
 @Component({
   selector: 'app-task-details',
-  imports: [DatePipe],
+  imports: [DatePipe, TaskComments, TaskStatusHistory],
   templateUrl: './task-details.html',
   styleUrl: './task-details.css'
 })
@@ -42,6 +48,13 @@ export class TaskDetails implements AfterViewInit {
       'detailsDialog'
     );
 
+    private readonly commentsComponent =
+      viewChild(TaskComments);
+
+    readonly commentsSaving = computed(() =>
+      this.commentsComponent()?.saving() ?? false
+    );
+
   ngAfterViewInit(): void {
     this.dialog().nativeElement.showModal();
   }
@@ -51,6 +64,7 @@ export class TaskDetails implements AfterViewInit {
     if (
       !this.canUpdateStatus() ||
       this.updatingStatus() ||
+      this.commentsSaving() ||
       this.statusActionsDisabled() ||
       !this.availableStatuses().includes(nextStatus)
     ) {
@@ -62,18 +76,20 @@ export class TaskDetails implements AfterViewInit {
 
   close(): void {
 
-    if (!this.updatingStatus()) {
-      this.dialog().nativeElement.close();
-    }
+    if (!this.updatingStatus() && !this.commentsSaving()) {
 
+      this.dialog().nativeElement.close();
+
+    }
   }
 
   onCancel(event: Event): void {
 
-    if (this.updatingStatus()) {
-      event.preventDefault();
-    }
+    if (this.updatingStatus() || this.commentsSaving()) {
 
+      event.preventDefault();
+
+    }
   }
 
   onClosed(): void {

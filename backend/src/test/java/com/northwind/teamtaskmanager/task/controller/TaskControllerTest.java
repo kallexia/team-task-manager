@@ -101,7 +101,7 @@ class TaskControllerTest {
     @Test
     void shouldReturnAllTasks() throws Exception {
 
-        when(taskService.getAllTasks(null, null, ASSIGNER))
+        when(taskService.getAllTasks(null, null, null, ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
         mockMvc.perform(get("/api/tasks").principal(authentication))
@@ -217,7 +217,7 @@ class TaskControllerTest {
     @Test
     void shouldFilterTasksByStatus() throws Exception {
 
-        when(taskService.getAllTasks(TaskStatus.TODO, null, ASSIGNER))
+        when(taskService.getAllTasks(TaskStatus.TODO, null, null, ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
         mockMvc.perform(get("/api/tasks").principal(authentication)
@@ -225,14 +225,14 @@ class TaskControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("TODO"));
 
-        verify(taskService).getAllTasks(TaskStatus.TODO, null, ASSIGNER);
+        verify(taskService).getAllTasks(TaskStatus.TODO, null, null, ASSIGNER);
     }
 
     // CT-08
     @Test
     void shouldFilterTasksByAssignee() throws Exception {
 
-        when(taskService.getAllTasks(null, "assignee-001", ASSIGNER))
+        when(taskService.getAllTasks(null, "assignee-001", null,ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
         mockMvc.perform(get("/api/tasks").principal(authentication)
@@ -241,7 +241,7 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$[0].assigneeId")
                         .value("assignee-001"));
 
-        verify(taskService).getAllTasks(null, "assignee-001", ASSIGNER);
+        verify(taskService).getAllTasks(null, "assignee-001", null,ASSIGNER);
     }
 
     // CT-09
@@ -249,7 +249,7 @@ class TaskControllerTest {
     void shouldFilterTasksByStatusAndAssignee() throws Exception {
 
         when(taskService.getAllTasks(
-                TaskStatus.TODO, "assignee-001", ASSIGNER))
+                TaskStatus.TODO, "assignee-001", null, ASSIGNER))
                 .thenReturn(List.of(taskResponse));
 
         mockMvc.perform(get("/api/tasks").principal(authentication)
@@ -259,7 +259,7 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$.length()").value(1));
 
         verify(taskService).getAllTasks(
-                TaskStatus.TODO, "assignee-001", ASSIGNER);
+                TaskStatus.TODO, "assignee-001", null, ASSIGNER);
     }
 
     // CT-10

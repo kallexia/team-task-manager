@@ -1,0 +1,86 @@
+<section
+  class="history-section"
+  aria-labelledby="history-heading">
+
+  <h4 id="history-heading">
+    Status History
+  </h4>
+
+  @if (loading()) {
+
+    <p class="history-notice" role="status">
+      Loading status history...
+    </p>
+
+  } @else if (error()) {
+
+    <p class="history-error" role="alert">
+      {{ error() }}
+    </p>
+
+    <button
+      type="button"
+      class="retry-button"
+      (click)="loadHistory()">
+
+      Retry
+
+    </button>
+
+  } @else if (history().length === 0) {
+
+    <p class="history-notice">
+      No status changes recorded yet.
+    </p>
+
+  } @else {
+
+    <ul class="history-list">
+
+      @for (entry of history(); track entry.id) {
+
+        <li class="history-entry">
+
+          <div class="history-transition">
+
+            <span
+              [class]="'status-badge status-' +
+                entry.previousStatus.toLowerCase()">
+
+              {{ statusLabels[entry.previousStatus] }}
+
+            </span>
+
+            <span class="transition-arrow">→</span>
+
+            <span
+              [class]="'status-badge status-' +
+                entry.newStatus.toLowerCase()">
+
+              {{ statusLabels[entry.newStatus] }}
+
+            </span>
+
+          </div>
+
+          <p class="history-author">
+            {{ entry.changedByDisplayName }}
+          </p>
+
+          <time
+            class="history-date"
+            [attr.datetime]="entry.changedAt">
+
+            {{ entry.changedAt | date:'dd MMM yyyy, HH:mm' }}
+
+          </time>
+
+        </li>
+
+      }
+
+    </ul>
+
+  }
+
+</section>

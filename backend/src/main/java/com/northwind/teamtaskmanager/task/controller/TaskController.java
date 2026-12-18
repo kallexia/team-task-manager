@@ -38,14 +38,17 @@ public class TaskController {
     public List<TaskResponse> getAllTasks(
             @RequestParam(required = false) TaskStatus status,
             @RequestParam(required = false) String assigneeId,
+            @RequestParam(required = false) String search,
             Authentication authentication
     ) {
 
-        AuthenticatedUser currentUser = authenticatedUserFactory.from(authentication);
+        AuthenticatedUser currentUser =
+                authenticatedUserFactory.from(authentication);
 
         return taskService.getAllTasks(
                 status,
                 assigneeId,
+                search,
                 currentUser
         );
     }

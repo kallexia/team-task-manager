@@ -37,6 +37,47 @@
         </p>
 
     }
+    <form
+        class="search-container"
+        role="search"
+        (submit)="onSearchSubmitted($event)">
+
+        <div class="search-field">
+
+            <label for="task-search">Search tasks</label>
+
+            <input
+            #searchInput
+            id="task-search"
+            type="text"
+            placeholder="Search by title or description"
+            [value]="searchDraft()"
+            [disabled]="actionsBlocked()"
+            (input)="searchDraft.set(searchInput.value)">
+
+        </div>
+
+        <button
+            type="submit"
+            class="search-button"
+            [disabled]="actionsBlocked()">
+
+            Search
+
+        </button>
+
+        <button
+            type="button"
+            class="clear-search-button"
+            [disabled]="actionsBlocked() ||
+                        (!searchDraft() && !searchTerm())"
+            (click)="clearSearch()">
+
+            Clear
+
+        </button>
+
+    </form>
 
   @if (isAssigner) {
 
@@ -105,26 +146,54 @@
 
         <h2>No tasks found</h2>
 
-        @if (selectedStatus() || selectedAssignee()) {
+        @if (searchTerm()) {
 
-        <p>
-            There are no tasks matching your current filters.
-        </p>
+            <p>
+                No tasks match your search and any active filters.
+            </p>
 
-        <button
-            type="button"
-            class="retry-button"
-            (click)="clearFilters()">
+            <button
+                type="button"
+                class="retry-button"
+                (click)="clearSearch()">
 
-            Clear filters
+                Clear search
 
-        </button>
+            </button>
+
+            @if (selectedStatus() || selectedAssignee()) {
+
+                <button
+                    type="button"
+                    class="retry-button"
+                    (click)="clearFilters()">
+
+                    Clear filters
+
+                </button>
+
+            }
+
+        } @else if (selectedStatus() || selectedAssignee()) {
+
+            <p>
+                There are no tasks matching your current filters.
+            </p>
+
+            <button
+                type="button"
+                class="retry-button"
+                (click)="clearFilters()">
+
+                Clear filters
+
+            </button>
 
         } @else {
 
-        <p>There are no tasks available at the moment.</p>
+            <p>There are no tasks available at the moment.</p>
 
-        }
+        }       
 
     </div>
 

@@ -21,7 +21,8 @@ export class TaskService {
 
   getTasks(
     status?: TaskStatus,
-    assigneeId?: string
+    assigneeId?: string,
+    search?: string
   ): Observable<TaskResponse[]> {
 
     let params = new HttpParams();
@@ -32,6 +33,10 @@ export class TaskService {
 
     if (assigneeId) {
       params = params.set('assigneeId', assigneeId);
+    }
+
+    if (search?.trim()) {
+      params = params.set('search', search.trim());
     }
 
     return this.http.get<TaskResponse[]>(
