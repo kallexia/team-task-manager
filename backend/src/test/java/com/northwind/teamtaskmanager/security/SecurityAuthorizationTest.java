@@ -157,7 +157,7 @@ class SecurityAuthorizationTest {
                 List.of("assigner"));
 
         when(taskService.getAllTasks(
-                null, null,
+                null, null, null,
                 new AuthenticatedUser(
                         "assigner-001", Set.of("ROLE_ASSIGNER"))))
                 .thenReturn(List.of());
@@ -169,7 +169,7 @@ class SecurityAuthorizationTest {
                 .andExpect(content().json("[]"));
 
         verify(taskService).getAllTasks(
-                null, null,
+                null, null, null,
                 new AuthenticatedUser(
                         "assigner-001", Set.of("ROLE_ASSIGNER")));
     }
@@ -183,7 +183,7 @@ class SecurityAuthorizationTest {
                 List.of("assignee"));
 
         when(taskService.getAllTasks(
-                null, null,
+                null, null, null,
                 new AuthenticatedUser(
                         "assignee-001", Set.of("ROLE_ASSIGNEE"))))
                 .thenReturn(List.of());
@@ -195,7 +195,7 @@ class SecurityAuthorizationTest {
                 .andExpect(content().json("[]"));
 
         verify(taskService).getAllTasks(
-                null, null,
+                null, null, null,
                 new AuthenticatedUser(
                         "assignee-001", Set.of("ROLE_ASSIGNEE")));
     }
@@ -440,4 +440,39 @@ class SecurityAuthorizationTest {
                 ASSIGNER
         );
     }
+
+     // SEARCH-SEC-01
+        @Test
+        void shouldRejectUnauthenticatedSearch() throws Exception {
+
+        mockMvc.perform(get("/api/tasks")
+                        .param("search", "website"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(taskService);
+        }
+
+        // SEARCH-SEC-02
+        @Test
+        void shouldAllowAuthenticatedAssigneeToSearch() throws Exception {
+
+        mockJwt(
+                "assignee-token",
+                "assignee-001",
+                List.of("assignee")
+        );
+
+        when(taskService.getAllTasks(
+                null, null, "website", ASSIGNEE))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/tasks")
+                        .header("Authorization", "Bearer assignee-token")
+                        .param("search", "website"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(taskService).getAllTasks(
+                null, null, "website", ASSIGNEE);
+        }   
 }

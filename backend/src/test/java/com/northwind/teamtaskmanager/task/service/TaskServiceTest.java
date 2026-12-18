@@ -33,6 +33,10 @@ import org.springframework.security.access.AccessDeniedException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -127,7 +131,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, null, ASSIGNER);
+                taskService.getAllTasks(null, null, null, ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -276,7 +280,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(TaskStatus.TODO, null, ASSIGNER);
+                taskService.getAllTasks(TaskStatus.TODO,null, null, ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -298,7 +302,7 @@ class TaskServiceTest {
                 .thenReturn(taskResponse);
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, "assignee-001", ASSIGNER);
+                taskService.getAllTasks(null, "assignee-001", null,ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -322,7 +326,7 @@ class TaskServiceTest {
 
         List<TaskResponse> result =
                 taskService.getAllTasks(
-                        TaskStatus.TODO, "assignee-001", ASSIGNER);
+                        TaskStatus.TODO, "assignee-001", null, ASSIGNER);
 
         assertThat(result).containsExactly(taskResponse);
 
@@ -341,7 +345,7 @@ class TaskServiceTest {
                 .thenReturn(List.of());
 
         List<TaskResponse> result =
-                taskService.getAllTasks(null, null, ASSIGNER);
+                taskService.getAllTasks(null, null, null, ASSIGNER);
 
         assertThat(result).isEmpty();
 
@@ -358,7 +362,7 @@ class TaskServiceTest {
         when(taskMapper.toResponse(task, DISPLAY_NAMES)).thenReturn(taskResponse);
         when(taskMapper.toResponse(second, DISPLAY_NAMES)).thenReturn(secondResponse);
 
-        assertThat(taskService.getAllTasks(null, null, ASSIGNER))
+        assertThat(taskService.getAllTasks(null,null, null, ASSIGNER))
                 .containsExactly(taskResponse, secondResponse);
         verify(userService).resolveDisplayNames(Set.of("assignee-001", "assignee-002", "assigner-001"));
         verifyNoMoreInteractions(userService);
@@ -370,7 +374,7 @@ class TaskServiceTest {
         when(taskRepository.findByAssigneeIdOrderByCreatedAtDesc("assignee-001"))
                 .thenReturn(List.of(task));
         when(taskMapper.toResponse(task, DISPLAY_NAMES)).thenReturn(taskResponse);
-        assertThat(taskService.getAllTasks(null, null, ASSIGNEE_1)).containsExactly(taskResponse);
+        assertThat(taskService.getAllTasks(null, null, null, ASSIGNEE_1)).containsExactly(taskResponse);
         verify(taskRepository).findByAssigneeIdOrderByCreatedAtDesc("assignee-001");
         verifyNoMoreInteractions(taskRepository);
     }
@@ -426,7 +430,7 @@ class TaskServiceTest {
     // OWN-06
     @Test
     void shouldRejectAssigneeUsingStatusFilter() {
-        assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, null, ASSIGNEE_1))
+        assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, null, null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
     }
@@ -434,7 +438,7 @@ class TaskServiceTest {
     // OWN-07
     @Test
     void shouldRejectAssigneeUsingAssigneeFilter() {
-        assertThatThrownBy(() -> taskService.getAllTasks(null, "assignee-002", ASSIGNEE_1))
+        assertThatThrownBy(() -> taskService.getAllTasks(null,  "assignee-002", null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
     }
@@ -442,7 +446,7 @@ class TaskServiceTest {
     // OWN-08
     @Test
     void shouldRejectAssigneeUsingCombinedFilter() {
-        assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, "assignee-002", ASSIGNEE_1))
+        assertThatThrownBy(() -> taskService.getAllTasks(TaskStatus.TODO, "assignee-002", null, ASSIGNEE_1))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(taskRepository, taskMapper, userService);
     }

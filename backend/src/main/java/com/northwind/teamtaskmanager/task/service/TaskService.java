@@ -64,14 +64,27 @@ public class TaskService {
     public List<TaskResponse> getAllTasks(
             TaskStatus status,
             String assigneeId,
+            String search,
             AuthenticatedUser currentUser
     ) {
 
         List<Task> tasks;
 
-        if (currentUser.isAssigner()) {
+        String normalizedSearch = search == null
+            ? null
+            : search.strip();
 
-            if (status != null && assigneeId != null) {
+        boolean hasSearch = normalizedSearch != null
+                && !normalizedSearch.isEmpty();
+
+        if (currentUser.isAssigner()) {
+            if (hasSearch) {
+                tasks = taskRepository.searchTasks(
+                        status,
+                        assigneeId,
+                        normalizedSearch
+                );
+            } else if (status != null && assigneeId != null) {
                 tasks = taskRepository
                         .findByStatusAndAssigneeIdOrderByCreatedAtDesc(
                                 status,
@@ -99,10 +112,18 @@ public class TaskService {
                 );
             }
 
-            tasks = taskRepository
-                    .findByAssigneeIdOrderByCreatedAtDesc(
-                            currentUser.userId()
-                    );
+            if (hasSearch) {
+                tasks = taskRepository.searchTasks(
+                        null,
+                        currentUser.userId(),
+                        normalizedSearch
+                );
+            } else {
+                tasks = taskRepository
+                        .findByAssigneeIdOrderByCreatedAtDesc(
+                                currentUser.userId()
+                        );
+            }
 
         } else {
             throw new AccessDeniedException(
