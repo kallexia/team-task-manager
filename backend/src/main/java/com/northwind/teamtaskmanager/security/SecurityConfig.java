@@ -89,6 +89,18 @@ public class SecurityConfig {
                     "/api/tasks/{id}/status"
                 ).hasAnyRole("ASSIGNER", "ASSIGNEE")
 
+                // Task comment retrieval
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/tasks/{taskId}/comments"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+
+                // Task comment creation
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/tasks/{taskId}/comments"
+                ).hasAnyRole("ASSIGNER", "ASSIGNEE")
+                
                 // Eligible assignee lookup
                 .requestMatchers(
                         HttpMethod.GET,

@@ -216,7 +216,7 @@ public class TaskService {
         }
     }
 
-    private Task findAccessibleTaskById(
+    Task findAccessibleTaskById(
             Long id,
             AuthenticatedUser currentUser
     ) {
